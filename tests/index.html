@@ -73,14 +73,14 @@
 
   const DATA = ['movements.js', 'combinations.js', 'hiit.js', 'goals.js'];
   const MODULES = [
-    'js/core/storage.js', 'js/library/notation.js', 'js/library/library.js',
-    'js/engine/grammar.js', 'js/engine/comboGenerator.js', 'js/engine/history.js', 'js/engine/selector.js',
+    'js/core/version.js', 'js/core/storage.js', 'js/library/notation.js', 'js/library/library.js',
+    'js/engine/grammar.js', 'js/engine/schoolRules.js', 'js/engine/comboGenerator.js', 'js/engine/history.js', 'js/engine/selector.js',
     'js/engine/hiitEngine.js', 'js/engine/sessionGenerator.js', 'js/engine/suggestions.js',
     'js/calendar/calendar.js', 'js/training/timer.js', 'js/training/player.js',
     'js/visual/figure.js', 'js/visual/poses.js', 'js/visual/exercises.js',
-    'js/vision/analyzer.js', 'js/vision/coach.js', 'js/vision/pose.js', 'js/vision/clips.js', 'js/audio/voice.js', 'data/videos.js'
+    'js/vision/analyzer.js', 'js/vision/coach.js', 'js/vision/pose.js', 'js/vision/clips.js', 'js/audio/voice.js', 'data/videos.js', 'data/drills.js'
   ];
-  const SPECS = ['00-helpers', '01-core', '02-library', '03-grammar', '04-session', '05-variety', '06-player', '07-calendar', '08-visual', '09-vision'];
+  const SPECS = ['00-helpers', '01-core', '02-library', '03-grammar', '04-session', '05-variety', '06-player', '07-calendar', '08-visual', '09-vision', '10-escuela'];
 
   function abs(rel) { return new URL(rel, location.href).href; }
 
@@ -137,7 +137,9 @@
       SB: SB,
       fresh: function () { SB.storage.resetAll(); return SB; },
       reload: reload,
-      rawStorage: function () { return storage; }
+      rawStorage: function () { return storage; },
+      /** Texto de un archivo de la app (ruta desde la raíz). */
+      readText: function (rel) { return fetch(abs('../' + rel), { cache: 'no-store' }).then(function (r) { return r.text(); }); }
     };
     const results = document.getElementById('results');
     let suiteBox = null, lastSuite = null;

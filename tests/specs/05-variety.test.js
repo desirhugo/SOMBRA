@@ -98,7 +98,8 @@
 
     SBT.it('la recencia reduce la frecuencia de las combinaciones recientes', function (env, assert) {
       const SB = env.fresh();
-      SBT.h.settings(SB);
+      // Mide la recencia, no las reglas de la escuela (que reducen mucho las combinaciones de los datos de prueba).
+      SBT.h.settings(SB, { schoolRules: false });
       SB.library.applyPreset('completo');
       const seeds = ['rc0', 'rc1', 'rc2', 'rc3', 'rc4', 'rc5'];
       const gen = function () {

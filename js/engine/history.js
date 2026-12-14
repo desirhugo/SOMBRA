@@ -118,6 +118,11 @@
        *  Solo se evalúa con ≥5 sesiones registradas: sin historial todo parecería raro. */
       isRare: function (id) { return records.length >= 5 && !inLastRare.has(id) && (uses[id] || 0) < 3; },
       lastHiitStart: records.length ? (records[0].hiitStart || null) : null,
+      /** Fallos (claves de SB.data.drills) de la última sesión analizada con la cámara, de más a menos graves. */
+      lastFaults: (function () {
+        for (let k = 0; k < records.length; k++) if (Array.isArray(records[k].faults) && records[k].faults.length) return records[k].faults.slice();
+        return [];
+      })(),
       /** Papel o toalla de la última sesión que llevó uno de los dos (se alternan). */
       lastLock: (function () {
         for (let k = 0; k < records.length; k++) if (records[k].lock === 'paper' || records[k].lock === 'elbow') return records[k].lock;

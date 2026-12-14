@@ -22,10 +22,13 @@ const vm = require('vm');
 const ROOT = path.resolve(__dirname, '..');
 const DATA_FILES = ['movements.js', 'combinations.js', 'hiit.js', 'goals.js'];
 const MODULES = [
+  'js/core/version.js',
   'js/core/storage.js',
   'js/library/notation.js',
   'js/library/library.js',
   'js/engine/grammar.js',
+  // reglas de la escuela del usuario (14-dic-2026)
+  'js/engine/schoolRules.js',
   'js/engine/comboGenerator.js',
   'js/engine/history.js',
   'js/engine/selector.js',
@@ -47,8 +50,9 @@ const MODULES = [
   // clips (sin canvas: solo las frases de cada momento) y voz (elección de la voz)
   'js/vision/clips.js',
   'js/audio/voice.js',
-  // vídeos de YouTube recomendados en el informe
-  'data/videos.js'
+  // vídeos de YouTube recomendados en el informe y ejercicios de corrección de técnica
+  'data/videos.js',
+  'data/drills.js'
 ];
 
 /** localStorage simulado (misma interfaz que el del navegador). */
@@ -92,7 +96,9 @@ function makeEnv(name, dataDir) {
     /** Nueva instancia que comparte el almacenamiento (recarga). */
     reload() { return loadApp(dataDir, storage); },
     /** Almacén bruto (para simular datos antiguos). */
-    rawStorage() { return storage; }
+    rawStorage() { return storage; },
+    /** Texto de un archivo de la app (ruta desde la raíz). */
+    readText(rel) { return Promise.resolve(fs.readFileSync(path.join(ROOT, rel), 'utf8')); }
   };
   return env;
 }

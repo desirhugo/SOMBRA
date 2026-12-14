@@ -24,6 +24,12 @@
         onChange: function (v) { set({ changePace: v }); } });
       var restSl = ui.slider({ label: 'Descanso entre bloques', min: 10, max: 120, step: 5, value: Number(s.restSec) || 30,
         format: function (v) { return v + ' s'; }, onChange: function (v) { set({ restSec: v }); } });
+      // Entre rondas: HIIT o corrección de técnica (14-dic-2026)
+      var betweenSeg = ui.segmented({ label: 'Entre rondas', value: s.betweenRounds === 'tecnica' ? 'tecnica' : 'hiit',
+        options: [
+          { value: 'hiit', label: 'HIIT', desc: 'Fuerza o cardio' },
+          { value: 'tecnica', label: 'Corrección de técnica', desc: '90 s' }],
+        cls: 'seg-cards', onChange: function (v) { set({ betweenRounds: v }); } });
 
       // --- Pantalla y sonido
       var volSl = ui.slider({ label: 'Volumen', min: 0, max: 100, step: 5, value: Math.round((Number(s.volume) || 0) * 100),
@@ -37,7 +43,10 @@
       var trainingCard = h('div', { class: 'card settings-card' },
         h('h2', { class: 'h3' }, 'Entrenamiento'),
         ui.field('Guardia', stanceSeg, 'Cambia qué mano es la adelantada; los números de los golpes no cambian.'),
+        ui.field('Entre rondas', betweenSeg, 'Con «Corrección de técnica», en lugar del HIIT haces 90 s de un ejercicio para corregir un fallo: la explicación y tres partes de 30 s, despacio al principio y a ritmo al final, sin llegar cansado (con fatiga se aprende peor). Con la cámara, corrige el fallo que ha visto en esa ronda; sin ella, los de tu última sesión con cámara. El bloque final de abdomen se mantiene.'),
+        ui.toggle({ label: 'Reglas de mi escuela', desc: 'Boxeo olímpico: el 3 (gancho de delante) solo va de contragolpe o contraataque, es decir, justo después de una defensa; y tras defender se responde 2-3, no 4-1 (el 4-1 solo si esquivas o paras su derecha). Las combinaciones que no las cumplen no salen.', checked: s.schoolRules !== false, onChange: function (v) { set({ schoolRules: v }); } }),
         ui.field('Exigencia física del HIIT', demandSeg, 'Independiente del nivel técnico.'),
+        ui.toggle({ label: 'Solo ejercicios HIIT básicos', desc: 'Flexiones, sentadillas, zancadas, burpees, saltos, comba, rodillas arriba, abdominales y las esquivas continuas. Desactívalo para volver a la lista completa.', checked: s.hiitBasic !== false, onChange: function (v) { set({ hiitBasic: v }); } }),
         restSl,
         ui.field('Ritmo de cambio de combinaciones', paceSeg, 'En los intervalos de variación.'),
         ui.toggle({ label: 'Figura animada', desc: 'Muestra la combinación en movimiento junto a los números, en las rondas y los descansos, y cómo se hace cada ejercicio del HIIT. También con la tecla D.', checked: s.showFigure, onChange: function (v) { set({ showFigure: v }); } }),
@@ -94,7 +103,7 @@
       var camTester = ui.cameraTester && ui.has('vision.pose') ? ui.cameraTester() : null;
       var camCard = h('div', { class: 'card settings-card' },
         h('h2', { class: 'h3' }, 'Análisis por cámara'),
-        ui.toggle({ label: 'Analizar mis rondas de boxeo', desc: 'Usa la cámara durante las rondas de boxeo (el HIIT no) para revisar guardia, barbilla, golpes, cadera y velocidad, darte indicaciones en directo y un informe al terminar. Todo se procesa en este dispositivo y la cámara se apaga al salir. Solo se guardan los clips de los fallos si los activas abajo, y se borran al salir del resumen.', checked: s.cameraAnalysis, onChange: function (v) { set({ cameraAnalysis: v }); } }),
+        ui.toggle({ label: 'Analizar mis rondas de boxeo', desc: 'Usa la cámara durante las rondas de boxeo (el HIIT no) para revisar guardia, barbilla, golpes, cadera, velocidad y la escuela de combate (moverte y mover la cabeza entre golpes, y sacar la cabeza de la línea al golpear), darte indicaciones en directo y un informe al terminar. Todo se procesa en este dispositivo y la cámara se apaga al salir. Solo se guardan los clips de los fallos si los activas abajo, y se borran al salir del resumen.', checked: s.cameraAnalysis, onChange: function (v) { set({ cameraAnalysis: v }); } }),
         ui.toggle({ label: 'Indicaciones por voz', desc: 'Como mucho un comentario por serie y la misma corrección una vez por ronda; también te dice cuándo lo haces bien. Solo con las voces instaladas en el dispositivo; si no hay ninguna en español, se muestran en pantalla.', checked: s.voiceCues, onChange: function (v) { set({ voiceCues: v }); } }),
         voiceField,
         ui.toggle({ label: 'Clips de tus fallos a cámara lenta', desc: 'Guarda unos segundos de cada fallo para enseñártelos al terminar, a cámara lenta y con lo que pasa marcado, junto a un vídeo de YouTube para corregirlo. Solo en la memoria de esa pantalla: no se suben a ningún sitio y se borran al salir del resumen.', checked: s.cameraClips !== false, onChange: function (v) { set({ cameraClips: v }); } }),
@@ -166,6 +175,29 @@
         });
       }
 
+      /** Versión instalada y, si se puede, si hay una nueva publicada (14-dic-2026). */
+      function versionLine() {
+        var local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname) || location.protocol === 'file:';
+        var p = h('div', { class: 'muted small version-line' },
+          h('p', null, 'Versión ' + (SB.VERSION || '—') + '.'),
+          local ? h('p', null, 'Estás usando la copia de este ordenador (', h('strong', null, location.origin === 'null' ? 'archivo' : location.origin),
+            '): solo se actualiza con los archivos de esta carpeta. La versión publicada está en ',
+            h('a', { href: 'https://desirhugo.github.io/SOMBRA/', target: '_blank', rel: 'noopener noreferrer' }, 'desirhugo.github.io/SOMBRA'), '.') : null);
+        var st = h('p', null, '');
+        p.appendChild(st);
+        if (SB.app && SB.app.checkUpdate && location.protocol !== 'file:') {
+          SB.app.checkUpdate(true).then(function (v) {
+            if (!v) { st.textContent = 'No se ha podido comprobar si hay una versión nueva (¿sin conexión?).'; return; }
+            if (SB.app.hasUpdate()) {
+              ui.clear(st);
+              st.appendChild(document.createTextNode('Hay una versión nueva (' + v + '). '));
+              st.appendChild(ui.button('Actualizar ahora', { variant: 'primary', size: 's', onClick: function () { SB.app.applyUpdate(); } }));
+            } else st.textContent = 'Es la última versión.';
+          });
+        }
+        return p;
+      }
+
       var proto = location.protocol === 'file:' ? 'archivo (file://)' : location.origin;
       var dataCard = h('div', { class: 'card settings-card' },
         h('h2', { class: 'h3' }, 'Tus datos'),
@@ -185,7 +217,8 @@
       root.appendChild(h('div', { class: 'page settings' },
         ui.screenHeader({ title: 'Ajustes', eyebrow: 'Preferencias' }),
         h('div', { class: 'settings-grid' }, trainingCard, materialCard, camCard, displayCard, dataCard),
-        h('p', { class: 'muted small about' }, 'SOMBRA · Shadow Boxing Trainer. Funciona sin conexión. Tipografías Barlow y Barlow Condensed (SIL Open Font License).')));
+        h('p', { class: 'muted small about' }, 'SOMBRA · Shadow Boxing Trainer. Funciona sin conexión. Tipografías Barlow y Barlow Condensed (SIL Open Font License).'),
+        versionLine()));
       return function cleanup() {
         if (camTester) ui.safe(camTester.dispose);
         if (fillVoices && window.speechSynthesis) ui.safe(function () { window.speechSynthesis.removeEventListener('voiceschanged', fillVoices); });

@@ -358,6 +358,10 @@
   // ===========================================================================
   function panelHiit(panel) {
     var all = (SB.data && SB.data.hiit) || [];
+    // «Solo ejercicios HIIT básicos» (Ajustes, por defecto desde el 14-dic-2026): solo se listan esos.
+    var st = SB.app.settings();
+    var basicOnly = st.hiitBasic !== false && all.some(function (x) { return x.basic; });
+    if (basicOnly) all = all.filter(function (x) { return x.basic; });
     var prefs = ui.safe(function () { return SB.storage.get('hiitPrefs', null); }, null) || {};
     var disabled = Array.isArray(prefs.disabled) ? prefs.disabled.slice() : [];
     function save() {
@@ -365,6 +369,7 @@
     }
     if (!all.length) { panel.appendChild(ui.empty('No hay ejercicios HIIT cargados.')); return; }
     panel.appendChild(h('p', { class: 'section-desc' }, 'Entre rondas se alterna un ejercicio de fuerza y uno de cardio. Desactiva los que no puedas o no quieras hacer (lesiones, vecinos, espacio).'));
+    if (basicOnly) panel.appendChild(h('p', { class: 'muted small' }, 'Solo se ven los ejercicios básicos. Para la lista completa, desactiva «Solo ejercicios HIIT básicos» en ', h('a', { href: '#/settings' }, 'Ajustes'), '.'));
     ['fuerza', 'cardio'].forEach(function (cat) {
       var items = all.filter(function (x) { return x.category === cat; })
         .sort(function (a, b) { return (a.demand - b.demand) || String(a.name).localeCompare(b.name, 'es'); });

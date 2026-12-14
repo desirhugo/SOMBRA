@@ -29,9 +29,10 @@
     guardia: { name: 'Guardia alta', intro: 'las dos manos pegadas a la cara entre golpe y golpe' },
     barbilla: { name: 'Barbilla abajo', intro: 'barbilla recogida y mirada al frente' },
     cadera: { name: 'Cadera', intro: 'gira cadera y hombro en cada golpe de la mano de atrás' },
-    recogida: { name: 'Recogida', intro: 'recoge por el mismo camino, rápido y sin bajar la mano' }
+    recogida: { name: 'Recogida', intro: 'recoge por el mismo camino, rápido y sin bajar la mano' },
+    escuela: { name: 'Escuela de combate', intro: 'siempre en movimiento entre golpes y la cabeza fuera de la línea al golpear' }
   };
-  const ADAPTIVE = ['guardia', 'barbilla', 'cadera', 'recogida', 'tecnica'];
+  const ADAPTIVE = ['guardia', 'barbilla', 'cadera', 'recogida', 'tecnica', 'escuela'];
 
   const MIN_COMBOS = 3;      // combinaciones entre dos comentarios…
   const MIN_GAP = 25;        // …o, si no cambian (series de repetición), segundos
@@ -40,7 +41,7 @@
 
   /** Errores que se ven en un golpe concreto (marca del evento del analizador). */
   const PUNCH_FLAG = { other_hand: 'otherLow', windup: 'windup', low_return: 'lowReturn', slow_return: 'slowReturn',
-    arm_only: 'armOnly', short: 'shortStraight', lean: 'lean' };
+    arm_only: 'armOnly', short: 'shortStraight', lean: 'lean', head_punch: 'headStill' };
 
   /** Felicitación cuando desaparece un error que se te dijo. */
   const FIXED = {
@@ -49,12 +50,15 @@
     windup: '¡Eso es! Ya no cargas el golpe', low_return: '¡Bien! Ya recoges por el mismo camino', slow_return: '¡Bien! Recoges más rápido',
     arm_only: '¡Eso es! Ahora giras la cadera', short: '¡Bien! Rectos estirados', lean: '¡Bien! El peso, centrado',
     flare: '¡Bien! Codos cerrados', narrow: '¡Bien! Buena base', wide: '¡Bien! Buena base', faster: '¡Eso es, más rápido!',
-    volume: '¡Bien! Sigue soltando'
+    volume: '¡Bien! Sigue soltando',
+    static: '¡Eso es! Siempre en movimiento', head_still: '¡Bien! La cabeza no para', head_punch: '¡Eso es! Cabeza fuera de la línea'
   };
   const CLEAN_TEXT = '¡Bien hecho! Golpes limpios';
-  /** Correcciones de la misma familia: se dice una de ellas por ronda («sube la mano» una vez). */
+  /** Correcciones de la misma familia: se dice una de ellas por ronda («sube la mano» una vez).
+   *  La escuela de combate entre golpes (pies, cabeza) y la cabeza al golpear van por separado. */
   const FAMILY = { rear_low: 'manos', lead_low: 'manos', other_hand: 'manos', chin_up: 'cabeza', floor: 'cabeza',
-    low_return: 'recogida', slow_return: 'recogida', narrow: 'pies', wide: 'pies' };
+    low_return: 'recogida', slow_return: 'recogida', narrow: 'pies', wide: 'pies',
+    static: 'escuela_pies', head_still: 'escuela_cabeza', head_punch: 'cabeza_golpe' };
   function familyOf(id) { return FAMILY[id] || id; }
 
   function median(a) { return SB.vision.analyzerUtil.median(a); }
@@ -106,7 +110,16 @@
       squared: r.stance.n >= 30 ? r.stance.squared / r.stance.n : null,
       handOrder: (r.match.matched + r.match.wrongHand) >= 4 ? r.match.matched / (r.match.matched + r.match.wrongHand) : null,
       typeOk: r.match.typeChecked >= 4 ? r.match.typeOk / r.match.typeChecked : null,
-      byType: r.match.byType
+      byType: r.match.byType,
+      // Escuela de combate: entre golpes (fotogramas medidos) y al golpear (golpes medidos)
+      schoolN: r.school ? r.school.n : 0,
+      stillBody: r.school && r.school.n >= 30 ? r.school.bodyStill / r.school.n : null,
+      stillHead: r.school && r.school.n >= 30 ? r.school.headStill / r.school.n : null,
+      headPunch: (function () {
+        const hp = P.filter(function (p) { return p.headStill != null; });
+        return hp.length >= 4 ? count(hp, 'headStill') / hp.length : null;
+      })(),
+      headPunchN: P.filter(function (p) { return p.headStill != null; }).length
     };
   }
 
@@ -120,7 +133,9 @@
       cadera: m.armOnly == null ? null : 1 - m.armOnly,
       recogida: avg([m.slowReturn == null ? null : 1 - m.slowReturn, m.lowReturn == null ? null : 1 - m.lowReturn]),
       tecnica: avg([m.windup == null ? null : 1 - m.windup, m.shortStraight == null ? null : 1 - m.shortStraight,
-        m.leanPunch == null ? null : 1 - m.leanPunch, m.typeOk])
+        m.leanPunch == null ? null : 1 - m.leanPunch, m.typeOk]),
+      escuela: avg([m.stillBody == null ? null : 1 - m.stillBody, m.stillHead == null ? null : 1 - m.stillHead,
+        m.headPunch == null ? null : 1 - m.headPunch])
     };
   }
 
@@ -143,6 +158,16 @@
       test: function (c) { return c.sum.rearLow > 0.4; } },
     { id: 'lead_low', critical: true, text: 'Sube la mano de delante',
       test: function (c) { return c.sum.leadLow > 0.5; } },
+    // Escuela de combate (14-dic-2026): siempre se mide, por separado entre golpes y al golpear.
+    { id: 'static', critical: true, text: 'Escuela de combate: no te quedes quieto entre golpes',
+      test: function (c) { return c.sum.schoolN >= 20 && c.sum.bodyStill > 0.6; } },
+    { id: 'head_still', critical: true, text: 'Entre golpes, mueve la cabeza',
+      test: function (c) { return c.sum.schoolN >= 20 && c.sum.headStill > 0.7; } },
+    { id: 'head_punch', critical: true, text: 'Al golpear, saca la cabeza de la línea',
+      test: function (c) {
+        const p = lastPunches(c.an, 6, 15, c.now).filter(function (e) { return e.headStill != null; });
+        return p.length >= 4 && count(p, 'headStill') >= 3;
+      } },
     { id: 'chin_up', themes: ['barbilla', 'guardia', 'tecnica'], text: function (c) { return c.material.ball ? 'Barbilla abajo: sujeta la pelota' : 'Barbilla abajo'; },
       test: function (c) { return c.sum.chinUp > 0.5; } },
     { id: 'floor', themes: ['barbilla', 'tecnica'], text: 'Mira al frente, no al suelo',
@@ -174,7 +199,7 @@
       test: function (c) { return c.sum.feet > 0.5 && c.sum.wide > 0.6; } },
     { id: 'faster', themes: ['velocidad'], text: '¡Más rápido!',
       test: function (c) { const b = c.coach.baseSpeed(); return b > 0 && c.sum.punches.length >= 4 && c.sum.speed < b * 0.9; } },
-    { id: 'volume', themes: ['velocidad', 'tecnica', 'guardia', 'barbilla', 'cadera', 'recogida'], text: 'No pares: sigue soltando la combinación',
+    { id: 'volume', themes: ['velocidad', 'tecnica', 'guardia', 'barbilla', 'cadera', 'recogida', 'escuela'], text: 'No pares: sigue soltando la combinación',
       test: function (c) { return !c.sum.defensive && c.roundElapsed > 12 && c.sum.visible > 0.8 && c.sum.punches10 < 2; } }
   ];
 
@@ -187,6 +212,7 @@
       return p.length >= 3 && count(p, 'armOnly') === 0;
     } },
     recogida: { text: 'Bien, recoges rápido', test: function (c) { const p = lastPunches(c.an, 6, 15, c.now); return p.length >= 4 && count(p, 'slowReturn') + count(p, 'lowReturn') === 0; } },
+    escuela: { text: '¡Eso es! Escuela de combate', test: function (c) { return c.sum.schoolN >= 20 && c.sum.bodyStill < 0.2 && c.sum.headStill < 0.3; } },
     tecnica: { text: 'Técnica limpia, sigue así', test: function (c) {
       const p = lastPunches(c.an, 6, 15, c.now);
       return p.length >= 4 && p.every(function (e) { return !e.windup && !e.lowReturn && !e.otherLow && !e.armOnly && !e.shortStraight; });
@@ -418,12 +444,15 @@
     if (m.speed) facts.push('≈ ' + ms(m.speed));
     if (m.guard != null) facts.push('guardia ' + pct(m.guard));
     if (m.chinUp != null) facts.push('barbilla arriba ' + pct(m.chinUp));
+    if (m.stillBody != null) facts.push('en movimiento entre golpes ' + pct(1 - m.stillBody));
     const fb = feedbackOf([m]);
     return {
       round: m.round, theme: m.theme, themeName: T.name,
       facts: facts,
       good: fb.good[0] ? fb.good[0].title : null,
       fix: fb.improve[0] ? fb.improve[0].title : null,
+      // Corrección de técnica entre rondas: claves de SB.data.drills de lo que hay que mejorar, de más a menos grave.
+      drills: fb.improve.map(function (x) { return x.video; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; }),
       lowData: m.visible < 0.5 || m.frames < 60
     };
   }
@@ -538,6 +567,28 @@
       'Un pie adelantado y el cuerpo algo de perfil: ofreces menos blanco y los rectos salen mejor.');
     if (narrow != null && narrow > 0.5) add(improve, narrow * 0.4, 'base', 'Base estrecha', 'Los pies estaban muy juntos la mayor parte del tiempo.', 'Separa los pies más o menos el ancho de los hombros.');
     if (wide != null && wide > 0.5) add(improve, wide * 0.4, 'base', 'Base muy abierta', 'Los pies estaban muy separados la mayor parte del tiempo.', 'Con la base muy abierta te cuesta moverte: acércalos un poco.');
+    // Escuela de combate (14-dic-2026): entre golpes por un lado y al golpear por otro.
+    const stillBody = wavg(ms_, 'stillBody', 'schoolN');
+    const stillHead = wavg(ms_, 'stillHead', 'schoolN');
+    const headPunch = wavg(ms_, 'headPunch', 'headPunchN');
+    if (stillBody != null) {
+      if (stillBody > 0.35) add(improve, stillBody + 0.1, 'escuela', 'Escuela de combate: te quedas quieto entre golpes',
+        'Entre golpe y golpe estuviste parado el ' + pct(stillBody) + ' del tiempo.',
+        'Entre combinaciones sigue moviéndote: pasos cortos, un rebote suave en las puntas y cambios de ángulo. Quieto eres un blanco fácil.');
+      else if (stillBody < 0.15) add(good, 1 - stillBody, 'escuela', 'Escuela de combate: siempre en movimiento', 'Entre golpes estuviste en movimiento el ' + pct(1 - stillBody) + ' del tiempo.');
+    }
+    if (stillHead != null) {
+      if (stillHead > 0.45) add(improve, stillHead, 'escuela', 'Escuela de combate: cabeza quieta entre golpes',
+        'Entre golpes, la cabeza estuvo quieta el ' + pct(stillHead) + ' del tiempo.',
+        'Entre golpes la cabeza no para: medias cinturas cortas y cambios de altura, con la barbilla recogida y las manos arriba.');
+      else if (stillHead < 0.25) add(good, 1 - stillHead, 'escuela', 'Escuela de combate: cabeza en movimiento', 'Entre golpes, la cabeza se movió el ' + pct(1 - stillHead) + ' del tiempo.');
+    }
+    if (headPunch != null) {
+      if (headPunch > 0.5) add(improve, headPunch * 0.9, 'cabeza_golpe', 'Al golpear: la cabeza se queda en la línea',
+        'En el ' + pct(headPunch) + ' de los golpes la cabeza casi no se movió del sitio.',
+        'Al soltar, la cabeza sale del centro: con el directo se va encima de la rodilla de delante, y al terminar, media cintura o paso.');
+      else if (headPunch < 0.25) add(good, 1 - headPunch, 'cabeza_golpe', 'Al golpear: sacas la cabeza de la línea', 'En el ' + pct(1 - headPunch) + ' de los golpes la cabeza salió del centro.');
+    }
 
     good.sort(function (a, b) { return b.sev - a.sev; });
     improve.sort(function (a, b) { return b.sev - a.sev; });
@@ -567,7 +618,10 @@
     'Rodillas rectas': { clips: [], video: 'base' },
     'Estás de frente («cuadrado»)': { clips: [], video: 'base' },
     'Base estrecha': { clips: ['narrow'], video: 'base' },
-    'Base muy abierta': { clips: ['wide'], video: 'base' }
+    'Base muy abierta': { clips: ['wide'], video: 'base' },
+    'Escuela de combate: te quedas quieto entre golpes': { clips: ['static'], video: 'movimiento' },
+    'Escuela de combate: cabeza quieta entre golpes': { clips: ['head_still'], video: 'cabeza' },
+    'Al golpear: la cabeza se queda en la línea': { clips: ['head_punch'], video: 'cabeza_golpe' }
   };
 
   /**

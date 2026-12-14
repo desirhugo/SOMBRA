@@ -79,6 +79,10 @@
         ui.materialChips(hiit.material, st, 'pv-mat'),
         hiit.exercise ? ui.demandDots(hiit.exercise.demand) : null,
         h('span', { class: 'pv-dur num' }, ui.fmtDuration(hiit.duration))) : null,
+      b.drill && b.drill.drill ? h('div', { class: 'pv-hiit pv-drill' },
+        h('span', { class: 'pv-hiit-tag' }, 'Corrección de técnica'),
+        h('span', { class: 'pv-hiit-name' }, b.drill.drill.fault),
+        h('span', { class: 'pv-dur num' }, ui.fmtDuration(b.drill.duration))) : null,
       rest ? h('div', { class: 'pv-rest' },
         h('span', { class: 'pv-rest-tag' }, 'Descanso'),
         h('span', { class: 'pv-dur num' }, ui.fmtDuration(rest.duration))) : null);

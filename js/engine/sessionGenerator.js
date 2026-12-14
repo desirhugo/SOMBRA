@@ -135,6 +135,9 @@
       restSec: Math.max(0, isNum(c.restSec) ? c.restSec : (isNum(t.restSec) ? t.restSec : (isNum(settings.restSec) ? settings.restSec : 30))),
       hiitSec: Math.max(0, isNum(c.hiitSec) ? c.hiitSec : SB.hiit.secondsFor(settings.hiitDemand) + (Number(t.hiitDelta) || 0)),
       hiitDemand: SB.hiit.normDemand(settings.hiitDemand),
+      // Entre rondas: HIIT o corrección de técnica (90 s).
+      between: (c.betweenRounds || settings.betweenRounds) === 'tecnica' && SB.data && SB.data.drills ? 'tecnica' : 'hiit',
+      drillSec: (SB.data && SB.data.drillTiming && SB.data.drillTiming.total) || 90,
       repRatio: SB.util.clamp(isNum(c.repRatio) ? c.repRatio : (isNum(goal.repRatio) ? goal.repRatio : L.repRatio), 0, 1),
       pace: pace,
       changeSpeed: Number(goal.changeSpeed) > 0 ? Number(goal.changeSpeed) : 1,
@@ -148,7 +151,38 @@
 
   function longRestIndex(n) { return n >= LONG_REST_MIN_BLOCKS ? Math.ceil(n / 2) - 1 : -1; }
 
-  function blockOverhead(P) { return P.hiitSec > 0 ? TRANSITION_SEC + P.hiitSec : 0; }
+  function blockOverhead(P) {
+    if (P.between === 'tecnica') return TRANSITION_SEC + P.drillSec;
+    return P.hiitSec > 0 ? TRANSITION_SEC + P.hiitSec : 0;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Corrección de técnica entre rondas (14-dic-2026; ajuste betweenRounds = 'tecnica')
+  // ---------------------------------------------------------------------------
+  /** Orden por defecto de las correcciones cuando no hay fallos de la sesión anterior. */
+  const DRILL_DEFAULTS = ['movimiento', 'cabeza', 'cabeza_golpe', 'guardia', 'cargar', 'recogida', 'barbilla', 'cadera'];
+
+  /**
+   * Corrección prevista para cada ronda: primero los fallos de la última sesión analizada
+   * con la cámara (de más a menos graves) y después los de DRILL_DEFAULTS. Durante el
+   * entrenamiento, si la cámara ve un fallo en la ronda, la pantalla cambia el ejercicio
+   * por el de ese fallo.
+   */
+  function drillPlan(n, lastFaults) {
+    const lib = (SB.data && SB.data.drills) || {};
+    const order = [];
+    (lastFaults || []).concat(DRILL_DEFAULTS).forEach(function (k) { if (lib[k] && order.indexOf(k) === -1) order.push(k); });
+    const out = [];
+    for (let b = 0; b < n; b++) out.push(order.length ? order[b % order.length] : null);
+    return out;
+  }
+
+  /** Datos de una corrección para la línea de tiempo. */
+  function drillInfo(key, source) {
+    const d = SB.data && SB.data.drills && SB.data.drills[key];
+    if (!d) return null;
+    return { key: key, fault: d.fault, fix: d.fix, steps: d.steps.slice(), video: d.video || null, source: source || 'plan' };
+  }
 
   function totalFor(n, intervalsSum, P) {
     return PREPARE_SEC + intervalsSum + n * blockOverhead(P) + (n - 1) * P.restSec + (n >= LONG_REST_MIN_BLOCKS ? LONG_REST_EXTRA : 0) +
@@ -555,7 +589,8 @@
 
     const lastStart = snap.lastHiitStart;
     const startCat = lastStart === 'fuerza' ? 'cardio' : (lastStart === 'cardio' ? 'fuerza' : (rngHiit.next() < 0.5 ? 'fuerza' : 'cardio'));
-    const hiitPlan = P.hiitSec > 0 ? SB.hiit.plan(n, {
+    const drills = P.between === 'tecnica' ? drillPlan(n, snap.lastFaults) : [];
+    const hiitPlan = P.hiitSec > 0 && P.between !== 'tecnica' ? SB.hiit.plan(n, {
       demand: P.hiitDemand, rng: rngHiit, startCategory: startCat, library: personalIds, recency: snap.hiitRecency,
       ensureOne: DEFENSE_DRILLS
     }) : [];
@@ -717,9 +752,22 @@
           material: Object.assign({}, material[b])
         });
       });
-      let hiit = null;
+      let hiit = null, drill = null;
       const ex = hiitPlan[b];
-      if (P.hiitSec > 0 && ex) {
+      const dr = P.between === 'tecnica' ? drillInfo(drills[b], snap.lastFaults && snap.lastFaults.indexOf(drills[b]) !== -1 ? 'last' : 'plan') : null;
+      if (dr) {
+        push({
+          type: 'transition', block: b, duration: TRANSITION_SEC, label: 'Prepárate',
+          dropDumbbells: !!material[b].dumbbells,
+          removeAnkles: !!material[b].ankles,
+          next: { type: 'drill', title: 'Corrección · ' + dr.fault, detail: dr.fix, drillKey: dr.key }
+        });
+        // CONTRATO: añadido (14-dic-2026). Corrección de técnica en lugar del HIIT entre rondas.
+        drill = push({
+          type: 'drill', block: b, duration: P.drillSec, round: b + 1, roundsTotal: n, label: 'CORRECCIÓN',
+          drill: dr, stepSec: (SB.data.drillTiming && SB.data.drillTiming.step) || 30
+        });
+      } else if (P.hiitSec > 0 && ex) {
         push({
           type: 'transition', block: b, duration: TRANSITION_SEC, label: 'Prepárate',
           // CONTRATO: añadido. La ronda anterior era con mancuernas: hay que dejarlas.
@@ -742,7 +790,7 @@
         const d = P.restSec + (isLong ? LONG_REST_EXTRA : 0);
         if (d > 0) rest = push({ type: 'rest', block: b, duration: d, label: isLong ? 'Descanso largo' : 'Descanso', long: isLong, next: nextBoxing(b + 1) });
       }
-      blocks.push({ index: b, intervals: intervals, hiit: hiit, rest: rest, focusId: f.id, focusName: f.name, material: Object.assign({}, material[b]) });
+      blocks.push({ index: b, intervals: intervals, hiit: hiit, drill: drill, rest: rest, focusId: f.id, focusName: f.name, material: Object.assign({}, material[b]) });
     }
 
     // Bloque final de abdomen
@@ -795,7 +843,8 @@
       // CONTRATO: añadidos.
       variantSeed: seed,
       goalName: goal.name || '',
-      params: { intervalSec: P.intervalSec, intervalsPerRound: ipr, restSec: P.restSec, hiitSec: P.hiitSec, repRatio: P.repRatio, hiitDemand: P.hiitDemand },
+      params: { intervalSec: P.intervalSec, intervalsPerRound: ipr, restSec: P.restSec, hiitSec: P.hiitSec, repRatio: P.repRatio, hiitDemand: P.hiitDemand,
+        betweenRounds: P.between, drillSec: P.between === 'tecnica' ? P.drillSec : 0 },
       fingerprint: fp,
       stats: { generated: ctx.flags.generated, poolSize: ctx.pool.length, relaxedFocus: ctx.flags.relaxedFocus, forcedReuse: ctx.flags.forcedReuse }
     };
@@ -849,11 +898,11 @@
     return best;
   }
 
-  /** Segundos de boxeo + HIIT entre 0 y untilSec. */
+  /** Segundos de boxeo + HIIT + corrección de técnica entre 0 y untilSec. */
   function activeUntil(session, untilSec) {
     let a = 0;
     (session.timeline || []).forEach(function (seg) {
-      if (seg.type !== 'boxing' && seg.type !== 'hiit') return;
+      if (seg.type !== 'boxing' && seg.type !== 'hiit' && seg.type !== 'drill') return;
       const end = Math.min(seg.start + seg.duration, untilSec);
       if (end > seg.start) a += end - seg.start;
     });
@@ -909,7 +958,9 @@
       focuses: focusesDone,
       // Brazo atrasado fijo de la sesión ('paper' | 'elbow' | null): la siguiente usa el otro.
       lock: lockOf(session.material),
-      fingerprint: fingerprintOf(session.timeline || [], completed ? null : completedSec)
+      fingerprint: fingerprintOf(session.timeline || [], completed ? null : completedSec),
+      // Fallos vistos por la cámara (claves de SB.data.drills): la próxima corrección de técnica empieza por ellos.
+      faults: Array.isArray(i.faults) ? i.faults.filter(function (k) { return typeof k === 'string'; }).slice(0, 6) : []
     };
   }
 

@@ -16,7 +16,8 @@
     // Cámara elegida en Ajustes ('' = automática) y la última que funcionó (se prueba primero).
     cameraId: '', cameraLastId: '',
     // Voz elegida ('' = automática: masculina si la hay) y clips de los fallos para el resumen (21-nov-2026).
-    voiceName: '', cameraClips: true
+    voiceName: '', cameraClips: true,
+    schoolRules: true, hiitBasic: true, betweenRounds: 'hiit'
   };
   var SESSION_KEY = 'sombra.currentSession'; // sessionStorage (no es dato persistente del usuario)
 
@@ -174,6 +175,64 @@
         navigator.serviceWorker.register('sw.js').catch(function (e) { console.warn('[SOMBRA] SW', e); });
       });
     }
+    setupUpdateCheck();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Versión nueva (14-dic-2026): la app instalada (icono del móvil o del ordenador) puede
+  // seguir abierta en segundo plano con el código viejo. Al abrirla o volver a ella se
+  // compara SB.VERSION con version.json del servidor; si cambió, se avisa con un botón
+  // «Actualizar» (nunca en mitad de un entrenamiento).
+  // ---------------------------------------------------------------------------
+  var update = { remote: null, lastCheck: 0, banner: null };
+
+  function checkUpdate(force) {
+    var now = Date.now();
+    if (!force && now - update.lastCheck < 60000) return Promise.resolve(update.remote);
+    update.lastCheck = now;
+    return fetch('version.json?t=' + now, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        update.remote = j && j.version ? String(j.version) : null;
+        showUpdateBanner();
+        return update.remote;
+      })
+      .catch(function () { return null; });
+  }
+
+  function hasUpdate() { return !!(update.remote && SB.VERSION && update.remote !== SB.VERSION); }
+
+  function applyUpdate() {
+    var done = function () { location.reload(); };
+    try {
+      if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistration) {
+        navigator.serviceWorker.getRegistration().then(function (reg) {
+          return reg ? reg.update().catch(function () {}) : null;
+        }).then(done, done);
+        return;
+      }
+    } catch (e) { /* noop */ }
+    done();
+  }
+
+  function showUpdateBanner() {
+    var cur = SB.router ? SB.router.current : null;
+    var training = !!(cur && cur.name === 'train');
+    if (!hasUpdate() || training) { if (update.banner) { update.banner.remove(); update.banner = null; } return; }
+    if (update.banner) return;
+    var h = ui.h;
+    update.banner = h('div', { class: 'update-banner', role: 'status' },
+      h('span', null, 'Hay una versión nueva de SOMBRA.'),
+      h('button', { type: 'button', class: 'btn btn-primary', onclick: applyUpdate }, 'Actualizar'));
+    document.body.appendChild(update.banner);
+  }
+
+  function setupUpdateCheck() {
+    if (!window.fetch) return;
+    window.addEventListener('load', function () { checkUpdate(true); });
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') checkUpdate(false); });
+    window.addEventListener('focus', function () { checkUpdate(false); });
+    if (SB.router && SB.router.onChange) SB.router.onChange(function () { showUpdateBanner(); });
   }
 
   function setupAudioUnlock() {
@@ -250,7 +309,12 @@
     setSession: setSession,
     restoreSession: restoreSession,
     speed: speed,
-    onboarded: onboarded
+    onboarded: onboarded,
+    // Versión nueva publicada (14-dic-2026)
+    checkUpdate: checkUpdate,
+    hasUpdate: hasUpdate,
+    applyUpdate: applyUpdate,
+    remoteVersion: function () { return update.remote; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

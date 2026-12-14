@@ -10,8 +10,12 @@
     if (!seg) return 'rest';
     if (seg.type === 'boxing') return 'boxing';
     if (seg.type === 'hiit') return seg.category === 'cardio' ? 'cardio' : 'fuerza';
+    if (seg.type === 'drill') return 'tecnica';
     return 'rest';
   }
+  /** Tramos de la corrección de técnica: «0-30 s», «30-60 s», «60-90 s». */
+  function drillWhen(i, stepSec) { return (i * stepSec) + '-' + ((i + 1) * stepSec) + ' s'; }
+  var DRILL_STEP_VOICE = ['', 'Segunda parte: un poco más rápido.', 'Última parte: a ritmo, sin perder la técnica.'];
 
   /** Ajusta el tamaño de letra de `el` para que quepa en `box` (búsqueda binaria). */
   function fit(el, box, maxPx, minPx) {
@@ -153,7 +157,7 @@
       root.appendChild(el.root);
 
       // ---------------------------------------------------------------- estado
-      var last = { segIndex: -2, comboKey: null, timer: '', countdown: null, paused: null, total: '', phaseType: null, pct: -1 };
+      var last = { segIndex: -2, comboKey: null, timer: '', countdown: null, paused: null, total: '', phaseType: null, pct: -1, drillStep: -1 };
       var alive = true, finishedShown = false, recorded = false, exiting = false;
       var rafId = 0, ivId = 0;
       var currentFit = null;
@@ -169,6 +173,47 @@
         return null;
       }
       function roundTag(seg) { return 'RONDA ' + seg.round + '/' + seg.roundsTotal; }
+
+      // ------------------------------------------- corrección de técnica entre rondas
+      // La sesión trae una corrección prevista (fallos de la sesión anterior o una por
+      // defecto). Si la cámara ha visto un fallo en la ronda que acaba de terminar, se
+      // cambia por la corrección de ese fallo. Se decide al entrar en la transición (o en
+      // la corrección) y no cambia después.
+      var drillChosen = {};
+      function drillOf(seg, commit) {
+        if (!seg || !seg.drill) return null;
+        if (drillChosen[seg.block]) return drillChosen[seg.block];
+        var d = seg.drill;
+        var lib = SB.data && SB.data.drills;
+        var sum = cam && cam.lastSummary;
+        if (lib && sum && sum.round === seg.round && !sum.lowData && sum.drills && sum.drills.length) {
+          var key = sum.drills.find(function (k) { return !!lib[k]; });
+          if (key) {
+            var x = lib[key];
+            d = { key: key, fault: x.fault, fix: x.fix, steps: x.steps.slice(), video: x.video || null, source: 'camera' };
+          }
+        }
+        if (commit) drillChosen[seg.block] = d;
+        return d;
+      }
+      /** Segmento de corrección que sigue a la transición idx (o null). */
+      function drillAfter(idx) { var n = segAt(idx + 1); return n && n.type === 'drill' ? n : null; }
+      function drillSource(d) {
+        if (!d) return '';
+        if (d.source === 'camera') return 'Lo ha visto la cámara en esta ronda.';
+        if (d.source === 'last') return 'Fallo de tu última sesión con cámara.';
+        return 'Trabajo de técnica de la escuela de combate y la guardia.';
+      }
+      var voiceReady = false;
+      /** Voz de la corrección de técnica (funciona también sin cámara). */
+      function speak(text) {
+        if (!text || settings.voiceCues === false || !SB.voice) return;
+        if (!voiceReady) {
+          ui.safe(function () { SB.voice.setVoice(settings.voiceName || ''); SB.voice.setVolume(settings.sound === false ? 0 : (Number(settings.volume) || 0.7)); });
+          voiceReady = true;
+        }
+        ui.safe(function () { SB.voice.say(text); });
+      }
       /** «HIIT · FUERZA» o, en el bloque final, «ABDOMEN · 2/3». */
       function hiitTag(hs) {
         if (!hs) return 'HIIT';
@@ -265,6 +310,40 @@
           if (hChips) el.mat.appendChild(hChips);
           setFit(name, nameBox, 0.24);
           el.sr.textContent = 'HIIT: ' + (ex.name || '');
+        } else if (seg.type === 'drill') {
+          var dr = drillOf(seg, true) || {};
+          var stepSec = seg.stepSec || 30;
+          el.label.textContent = 'RONDA ' + seg.round + '/' + seg.roundsTotal + ' · CORRECCIÓN DE TÉCNICA';
+          el.stage.appendChild(h('div', { class: 'tr-hiit-tag' }, 'CORRECCIÓN · ' + Math.round(seg.duration) + ' s'));
+          var dBox = h('div', { class: 'tr-fit tr-fit-text tr-fit-secondary' });
+          var dName = h('div', { class: 'tr-hiit-name' }, String(dr.fault || '').toUpperCase());
+          dBox.appendChild(dName);
+          el.stage.appendChild(dBox);
+          el.stage.appendChild(h('p', { class: 'tr-drill-fix' }, dr.fix || ''));
+          el.drillSteps = h('ol', { class: 'tr-drill-steps', 'aria-label': 'Ejercicio en tres partes' }, (dr.steps || []).map(function (s, i) {
+            return h('li', null, h('span', { class: 'tr-drill-when num' }, drillWhen(i, stepSec)), h('span', null, s));
+          }));
+          el.stage.appendChild(el.drillSteps);
+          el.stage.appendChild(h('p', { class: 'tr-drill-src' }, drillSource(dr) + ' Despacio al principio y a ritmo al final, sin cansarte.'));
+          setFit(dName, dBox, 0.1);
+          last.drillStep = -1;
+          el.sr.textContent = 'Corrección de técnica: ' + (dr.fault || '') + '. ' + (dr.fix || '');
+          speak((dr.fault || '') + '. ' + (dr.fix || ''));
+        } else if (seg.type === 'transition' && drillAfter(idx)) {
+          var dn = drillOf(drillAfter(idx), true) || {};
+          el.label.textContent = '';
+          el.stage.appendChild(h('div', { class: 'tr-big-word' }, 'PREPÁRATE'));
+          el.stage.appendChild(h('div', { class: 'tr-hiit-tag', style: { color: 'var(--footwork)' } }, 'CORRECCIÓN DE TÉCNICA'));
+          var pBox = h('div', { class: 'tr-fit tr-fit-text tr-fit-secondary' });
+          var pName = h('div', { class: 'tr-hiit-name' }, String(dn.fault || '').toUpperCase());
+          pBox.appendChild(pName);
+          el.stage.appendChild(pBox);
+          var dDrops = [];
+          if (seg.dropDumbbells) dDrops.push('Deja las mancuernas');
+          if (seg.removeAnkles) dDrops.push('Quítate la goma de los tobillos');
+          dDrops.forEach(function (d) { el.stage.appendChild(h('div', { class: 'tr-drop' }, d)); });
+          setFit(pName, pBox, 0.12);
+          el.sr.textContent = 'Prepárate: corrección de técnica. ' + (dn.fault || '') + (dDrops.length ? '. ' + dDrops.join('. ') + '.' : '');
         } else if (seg.type === 'transition') {
           var hs = findNext(idx, 'hiit');
           var hx = hs && hs.exercise ? hs.exercise : null;
@@ -321,6 +400,8 @@
                 var c0 = n.combos && n.combos[0];
                 if (c0) { el.next.appendChild(ui.tokens(c0.seq, { stance: stance, size: 'l' })); txt = null; }
                 else txt = 'Intervalo ' + n.interval + '/' + n.intervalsTotal;
+              } else if (n.type === 'transition' && drillAfter(st.segIndex + 1)) {
+                txt = 'Corrección de técnica';
               } else if (n.type === 'transition' || n.type === 'hiit') {
                 var hs = n.type === 'hiit' ? n : findNext(st.segIndex + 1, 'hiit');
                 txt = 'HIIT' + (hs && hs.exercise ? ' · ' + hs.exercise.name : '');
@@ -365,6 +446,8 @@
        * transición (el ejercicio HIIT que viene) y HIIT (el ejercicio en curso).
        */
       function figurePhase(seg) {
+        // En la corrección de técnica (y su transición) no hay figura: deja sitio a la explicación.
+        if (seg && seg.type === 'transition' && seg.next && seg.next.type === 'drill') return false;
         return !!seg && (seg.type === 'boxing' || seg.type === 'rest' || seg.type === 'prepare' || seg.type === 'hiit' || seg.type === 'transition');
       }
       function syncFigure(st) {
@@ -466,8 +549,11 @@
         var active = Math.round(st.activeSec || 0);
         if (!completed && active < MIN_RECORD_SEC) return false;
         recorded = true;
+        // Fallos vistos por la cámara: la próxima corrección de técnica empieza por ellos.
+        var rep = finalReport();
+        var faults = rep && rep.improve ? rep.improve.map(function (x) { return x.video; }).filter(function (k, i, a) { return k && a.indexOf(k) === i; }) : [];
         ui.safe(function () {
-          var rec = SB.session.toRecord(session, { completedSec: Math.round(st.totalElapsed || 0), activeSec: active, completed: !!completed });
+          var rec = SB.session.toRecord(session, { completedSec: Math.round(st.totalElapsed || 0), activeSec: active, completed: !!completed, faults: faults });
           SB.history.record(rec);
         });
         ui.safe(function () { SB.calendar.mark(); });
@@ -646,17 +732,23 @@
       }
 
       // ----------------------------------------------------- fin
+      /** Informe de la cámara (se calcula una vez: lo usan el historial y la pantalla final). */
+      var finalRep = null, finalRepDone = false;
+      function finalReport() {
+        if (finalRepDone) return finalRep;
+        finalRepDone = true;
+        if (cam && cam.coach) ui.safe(function () { if (cam.round != null) endCamRound(); finalRep = cam.coach.report(); });
+        return finalRep;
+      }
+
       function showFinal(completed) {
         if (finishedShown) return;
         finishedShown = true;
         stopLoop();
         releaseWake();
         closeDemo();
-        var rep = null;
-        if (cam) {
-          ui.safe(function () { if (cam.round != null) endCamRound(); rep = cam.coach.report(); });
-          stopCamera();
-        }
+        var rep = finalReport();
+        if (cam) stopCamera();
         if (completed && SB.sounds) SB.sounds.finish();
         var streak = ui.safe(function () { return SB.calendar.currentStreak(); }, 0) || 0;
         ui.clear(el.root);
@@ -747,8 +839,8 @@
           last.phaseType = seg.type;
           if (!first && SB.sounds) {
             if (seg.type === 'boxing') SB.sounds.startBeep();
-            else if (seg.type === 'hiit') SB.sounds.hiitBeep();
-            else if ((seg.type === 'rest' || seg.type === 'transition') && (prevType === 'boxing' || prevType === 'hiit')) SB.sounds.endBeep();
+            else if (seg.type === 'hiit' || seg.type === 'drill') SB.sounds.hiitBeep();
+            else if ((seg.type === 'rest' || seg.type === 'transition') && (prevType === 'boxing' || prevType === 'hiit' || prevType === 'drill')) SB.sounds.endBeep();
           }
           // Las demos automáticas se cierran al terminar el intervalo; la figura sigue según la fase
           if (demoOpen && demoAuto) closeDemo();
@@ -761,6 +853,20 @@
           if (!el.change.hidden && st.combo && st.combo.duration) {
             var frac = Math.max(0, Math.min(1, (st.comboRemaining || 0) / st.combo.duration));
             el.change.firstChild.style.transform = 'scaleX(' + frac.toFixed(3) + ')';
+          }
+        } else if (seg.type === 'drill' && el.drillSteps) {
+          // Tramo actual de la corrección (lento → medio → a ritmo); la voz avisa al cambiar.
+          var stepSec = seg.stepSec || 30;
+          var done = Math.max(0, (seg.duration || 0) - Math.max(0, st.segRemaining || 0));
+          var items = el.drillSteps.children;
+          var step = Math.min(items.length - 1, Math.floor(done / stepSec + 1e-6));
+          if (step !== last.drillStep && step >= 0) {
+            for (var si = 0; si < items.length; si++) {
+              items[si].classList.toggle('is-current', si === step);
+              items[si].classList.toggle('is-done', si < step);
+            }
+            if (last.drillStep >= 0 && DRILL_STEP_VOICE[step] && !st.paused) speak(DRILL_STEP_VOICE[step]);
+            last.drillStep = step;
           }
         }
 

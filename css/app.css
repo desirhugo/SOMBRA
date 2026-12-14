@@ -425,6 +425,19 @@ dialog.modal::backdrop { background: rgba(5, 7, 10, 0.66); -webkit-backdrop-filt
 .demo-caption { margin-top: 12px; display: flex; justify-content: center; }
 .demo-missing { padding: 20px; text-align: center; }
 
+/* Aviso de versión nueva (14-dic-2026) */
+.update-banner {
+  position: fixed; left: 50%; transform: translateX(-50%); z-index: 210;
+  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center;
+  max-width: calc(100% - 32px); padding: 10px 12px 10px 16px; border-radius: 14px;
+  background: var(--surface-2); border: 1px solid var(--accent); color: var(--text);
+  font-weight: 600; box-shadow: 0 8px 24px rgba(0, 0, 0, .35);
+}
+.update-banner .btn { min-height: 40px; padding: 8px 16px; }
+@media (min-width: 900px) { .update-banner { bottom: 24px; } }
+.version-line { margin-top: 8px; }
+
 .toasts {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 200;
   bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 16px);
@@ -585,6 +598,7 @@ body.immersive .toasts { bottom: 24px; }
 .pv-hiit-tag, .pv-rest-tag { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; font-size: 15px; }
 .pv-hiit.cat-fuerza .pv-hiit-tag { color: var(--strength); }
 .pv-hiit.cat-cardio .pv-hiit-tag { color: var(--cardio); }
+.pv-hiit.pv-drill .pv-hiit-tag { color: var(--footwork); }
 .pv-rest-tag { color: var(--rest); }
 .pv-hiit-name { font-weight: 600; }
 .pv-hiit-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 2px 10px 2px 6px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }

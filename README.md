@@ -20,7 +20,9 @@ python -m http.server 8642
 
 **Opción C: enlace web (para compartirla): <https://desirhugo.github.io/SOMBRA/>.** Es la misma app publicada en GitHub Pages, con https: funciona en cualquier ordenador o móvil con Chrome o Edge, sin instalar nada. Cada persona guarda sus datos en su propio navegador: nadie ve los de nadie. Para publicar tus cambios, haz doble clic en `publicar.bat` (GitHub tarda 1-2 minutos en publicarlo y hasta 10 en que le llegue a todo el mundo; si no ves el cambio, recarga la página).
 
-> **Importante:** el navegador guarda los datos por separado según cómo abras la app. Lo que guardes con `file://` (doble clic) no aparece en `http://localhost:8642` y al revés. Elige una forma y úsala siempre, o pasa los datos con **Ajustes → Exportar copia / Importar copia**.
+> **Importante:** el navegador guarda los datos por separado según cómo abras la app. Lo que guardes con `file://` (doble clic) no aparece en `http://localhost:8642` ni en el enlace web, y al revés. Elige una forma y úsala siempre, o pasa los datos con **Ajustes → Exportar copia / Importar copia**.
+
+**Versión nueva.** Al abrir la app (o volver a ella), si hay una versión publicada más nueva que la que tienes abierta, sale abajo el aviso **«Hay una versión nueva de SOMBRA · Actualizar»**. **Ajustes** muestra la versión al final. La app instalada desde `http://localhost:8642` solo se actualiza con los archivos de esta carpeta y con `iniciar.bat` abierto. Para tener siempre la última, instálala o ábrela desde el enlace web. Al publicar, cambia la fecha en `version.json` y en `js/core/version.js` (las dos iguales).
 
 ## Si la cámara no funciona
 
@@ -47,7 +49,8 @@ Pulsa **Probar cámara** en la vista previa («Antes de empezar») o en **Ajuste
    La vista previa («Antes de empezar») te dice cómo preparar cada objeto, y el entrenamiento qué usar en cada ronda y qué dejar antes del HIIT.
 7. **Análisis por cámara (activado por defecto; interruptor en la vista previa y en Ajustes):** durante las rondas de boxeo (no en el HIIT), la app revisa:
    - la guardia, la barbilla y los golpes;
-   - la recogida, la cadera y la velocidad aproximada.
+   - la recogida, la cadera y la velocidad aproximada;
+   - la **escuela de combate**, por separado: entre golpes, si te mueves y mueves la cabeza; al golpear, si sacas la cabeza de la línea.
 
    Cada ronda tiene un tema (técnica, velocidad, guardia…) y te resume cada ronda en el descanso.
    - **Comentarios:** como mucho uno por serie (intervalo) y con al menos 3 combinaciones de separación. La misma corrección («sube la mano») se dice una vez por ronda. También te dice cuándo lo haces bien: si corriges lo que se te dijo («¡Eso es! Ya no cargas el golpe»), si el tema de la ronda va bien o si los últimos golpes salen limpios.
@@ -56,6 +59,10 @@ Pulsa **Probar cámara** en la vista previa («Antes de empezar») o en **Ajuste
    - **Privacidad:** todo se procesa en el dispositivo y la cámara se apaga al terminar. Los clips (unos 2-3 s de cada fallo) solo existen en la memoria de la pantalla final: no se suben a ningún sitio y se borran al salir. Se pueden desactivar en Ajustes.
 
    Colócate a 2-3 m, de frente y entero en la imagen. Detalles y fuentes en `docs/ANALISIS_VIDEO.md`.
+8. **Opciones de tu escuela (Ajustes → Entrenamiento):**
+   - **Reglas de mi escuela** (activado): el 3 solo de contragolpe o contraataque, justo después de una defensa; tras defender, 2-3 y no 4-1 (el 4-1 solo contra su derecha).
+   - **Entre rondas: HIIT o Corrección de técnica.** Con la corrección, en lugar del HIIT haces 90 s de un ejercicio para el fallo de esa ronda (con cámara) o de tu última sesión con cámara (sin ella): el fallo, cómo corregirlo y tres partes de 30 s, de despacio a ritmo. El abdomen del final se mantiene.
+   - **Solo ejercicios HIIT básicos** (activado): flexiones, sentadillas, zancadas, burpees, saltos, comba, rodillas arriba, abdominales y esquivas continuas.
 5. **Calendario:** el día se marca solo al terminar la sesión o al salir con al menos 5 minutos de trabajo. Ahí ves tu racha actual y tu mejor racha.
 
 ### Atajos de teclado durante el entrenamiento
@@ -100,10 +107,11 @@ Cada técnica o combinación tiene uno de estos tres estados:
 index.html              punto de entrada
 css/                    estilos (tokens, pantallas, entrenamiento)
 assets/                 fuentes locales (OFL) e iconos
-data/                   bibliotecas editables: movimientos, combinaciones, HIIT, objetivos
+data/                   bibliotecas editables: movimientos, combinaciones, HIIT, objetivos, vídeos y correcciones de técnica
+version.json            versión publicada (igual que js/core/version.js; sirve para avisar de versiones nuevas)
 js/core/                utilidades, almacenamiento local, vídeos (IndexedDB)
 js/library/             notación y biblioteca personal
-js/engine/              gramática técnica, generador de combinaciones, selector, HIIT, sesiones, historial, sugerencias
+js/engine/              gramática técnica, reglas de la escuela, generador de combinaciones, selector, HIIT, sesiones, historial, sugerencias
 js/calendar/            calendario y rachas
 js/training/            temporizador sin deriva y reproductor de sesión
 js/audio/               sonidos sintetizados (Web Audio, sin archivos) y voz local de las indicaciones
@@ -128,7 +136,8 @@ RESEARCH.md             investigación y justificación metodológica
 
 - **39 técnicas:** los 6 golpes a la cabeza y al cuerpo, bloqueos, paradas, media cintura, cintura completa, goma, sentadilla, hombro, pasos, laterales, pivote, ángulo, ajuste de distancia, péndulo, salida en L, paso en Z, cambio D'Amato, shift de Lomachenko, fintas y cambio de ritmo. Cada una con indicaciones, errores comunes y animación propia.
 - **170 combinaciones investigadas:** 77 de nivel básico y 93 de avanzado, cada una con su aplicación técnica. Ocho de ellas, del 20-nov-2026, están adaptadas de la cuenta de Instagram @shadowbox.combos. A ellas se suma el generador automático, que respeta la gramática técnica.
-- **59 ejercicios HIIT:** 31 de fuerza y 28 de cardio (con «Sentadilla defensiva» y «Goma continua», del 13-nov-2026), en tres niveles de exigencia. La exigencia se elige en Ajustes y es independiente del nivel técnico. Todos tienen animación (añadida el 12-nov-2026): se ve durante el HIIT, en *Biblioteca → HIIT* (botón ▶) y en la vista previa (botón con el nombre del ejercicio).
+- **59 ejercicios HIIT:** 31 de fuerza y 28 de cardio (con «Sentadilla defensiva» y «Goma continua», del 13-nov-2026), en tres niveles de exigencia. Desde el 14-dic-2026, por defecto solo salen los 21 básicos (ajuste «Solo ejercicios HIIT básicos»).
+- **13 correcciones de técnica** (`data/drills.js`, 14-dic-2026): una por cada fallo del informe, de 90 s en tres partes. La exigencia se elige en Ajustes y es independiente del nivel técnico. Todos tienen animación (añadida el 12-nov-2026): se ve durante el HIIT, en *Biblioteca → HIIT* (botón ▶) y en la vista previa (botón con el nombre del ejercicio).
 - **7 objetivos y 9 focos de ronda.** El foco «Salidas» obliga a terminar cada combinación saliendo de la línea del rival.
 - **Añadido el 1-nov-2026:** las técnicas y el foco que aportaron dos vídeos de ejercicios de pies (análisis en `RESEARCH.md` §9). Si ya usabas la app, añádelas desde *Biblioteca → Catálogo*: el motor solo usa lo que está en tu biblioteca. El D'AMATO cambia la guardia, así que solo aparece al final de una combinación; después, vuelve a tu guardia.
 
@@ -138,7 +147,7 @@ RESEARCH.md             investigación y justificación metodológica
 node tests/run-node-tests.js
 ```
 
-Son 72 pruebas que se ejecutan con datos de prueba y con los datos reales. Comprueban, entre otras cosas:
+Son 85 pruebas que se ejecutan con datos de prueba y con los datos reales. Comprueban, entre otras cosas:
 
 - la duración de las sesiones;
 - la alternancia entre fuerza y cardio;
@@ -152,7 +161,8 @@ Son 72 pruebas que se ejecutan con datos de prueba y con los datos reales. Compr
 - el análisis por cámara, con un cuerpo sintético que lanza golpes limpios o con errores;
 - el orden en que se prueban las cámaras (las virtuales al final) y los mensajes de error de la cámara;
 - el ritmo de los comentarios (uno por serie, sin repetir) y las felicitaciones;
-- la elección de la voz, las frases de los clips y que cada punto a mejorar tenga su vídeo.
+- la elección de la voz, las frases de los clips y que cada punto a mejorar tenga su vídeo;
+- las reglas de la escuela, el HIIT básico, la corrección de técnica entre rondas, la escuela de combate (entre golpes y al golpear, por separado) y que la versión de `js/core/version.js` coincida con `version.json`.
 
 `tests/index.html` ejecuta las mismas pruebas en el navegador y `tests/visual-preview.html` muestra todas las animaciones, también las de los ejercicios HIIT.
 

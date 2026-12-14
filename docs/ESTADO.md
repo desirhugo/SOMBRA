@@ -304,6 +304,66 @@ Respuestas a las dudas que se le preguntaron:
   - Cómo suena la voz de Pablo.
   - El contenido completo de los vídeos de YouTube.
 
+## Escuela de combate, reglas de la escuela, corrección de técnica y versión nueva (14-dic-2026, a petición del usuario)
+
+Lo que pidió:
+1. La app no estaba actualizada.
+2. Aplicar los consejos del canal de su escuela (Sugar Ray, su profesor).
+3. Opción de cambiar el HIIT entre rondas por una explicación y un ejercicio para corregir los fallos de la sesión.
+4. Dejar solo los ejercicios HIIT conocidos (sentadillas, flexiones, burpees…).
+5. Reglas del boxeo olímpico de su escuela: el 3 siempre de contragolpe; tras defender, 2-3 y no 4-1 (salvo si atacan con esa mano).
+6. Analizar la «escuela de combate» (siempre en movimiento, la cabeza nunca quieta), separando lo de entre golpes de lo de al golpear.
+
+Respuestas a las dudas que se le preguntaron:
+- quiere usar los iconos del móvil y del ordenador, o el navegador si es más fácil;
+- canal: el Instagram de Sugar Ray (o el de José que enlace);
+- contragolpe = golpear a la vez que defiendes; contraataque = defender y después responder; el 3 solo tras una defensa; tras defender 2-3, y 4-1 solo contra su derecha;
+- corrección de 90 s.
+
+- **Versión nueva (`js/core/version.js`, `version.json`, `js/app.js`, `sw.js` → `sombra-v11`).**
+  - El repositorio y la web publicada estaban al día (`ea3293d`, `sombra-v10`). Lo más probable (no confirmado) es que el problema sea la app instalada: el icono del ordenador es una app de Chrome; Chrome tiene registrada la app en `http://localhost:8642` (`iniciar.bat`) y en la web. Si el icono es el de localhost, sin `iniciar.bat` abierto muestra la copia guardada. En el móvil, la app abierta en segundo plano sigue con el código viejo.
+  - Al abrir o volver a la app, compara `SB.VERSION` con `version.json` (sin caché; el service worker no lo guarda). Si cambió, aviso abajo «Hay una versión nueva de SOMBRA · Actualizar» (nunca durante el entrenamiento). Ajustes muestra la versión y, en localhost, que es la copia local y el enlace a la publicada.
+  - **Hay que subir `version.json` y `js/core/version.js` con la misma fecha en cada publicación** (lo comprueba una prueba).
+- **Sugar Ray Jaén.**
+  - Lo encontrado: club de Jaén de boxeo olímpico («Escuela de combate», desde 2003; [sugarraypromotions.com/el-club/jaen](https://sugarraypromotions.com/el-club/jaen/), lema «Golpea con cabeza. Distancia, reflejos, control.»). 4 oros y 3 bronces en el Campeonato de España de Clubes (Andalucía Información, 9-dic-2026). Instagram @sugarrayjaen. YouTube @sugarrayjaen1026 y @SugarRayJaen: veladas, entrevistas, pódcast y *sparring*, sin vídeos de técnica.
+  - **No se pudo abrir Instagram:** el navegador integrado no tenía permiso para instagram.com y la descarga directa se denegó. No se encontró la cuenta de José.
+  - La teoría del contragolpe y el contraataque coincide con la clasificación de la escuela cubana: contraataques «de riposta» (defensa y después respuesta) y «de encuentro» (a la vez) (González Estrada y otros, *EFDeportes* 146, 2010).
+- **Reglas de la escuela (`js/engine/schoolRules.js`, nuevo; regla 9 de `grammar.validate` con `school: true`).**
+  - El 3 (`lead_hook`, `lead_hook_body`) solo como primer o segundo golpe tras una defensa (se admite un paso en medio).
+  - Tras una defensa no se responde 4-1, salvo si la defensa es contra su derecha (`slip_lead`, `parry_cross`, `shoulder_roll`).
+  - Se aplican al selector y al generador de las sesiones, no a la biblioteca ni al editor. Ajuste «Reglas de mi escuela» (`schoolRules`, activado).
+  - En la biblioteca, 25 de las 77 combinaciones de básico y 51 de las 93 de avanzado llevan el 3 sin defensa delante: ya no salen. Ninguna incumplía el 4-1. En la prueba (6 sesiones de 30 min: 3 objetivos × 2 niveles, datos reales) salen 176 combinaciones distintas, y el 29 % de las combinaciones lleva el 3 (siempre tras una defensa).
+- **HIIT básico (`basic: true` en `data/hiit.js`; filtro en `SB.hiit.pool`).**
+  - 21 ejercicios: flexiones (normales y abiertas), sentadillas (y con salto), zancadas, burpees (y con flexión), jumping jacks, comba imaginaria, skipping, rodillas al pecho, pasos adelante-atrás y laterales, ráfaga de rectos, las tres esquivas continuas y 4 de abdomen (plancha con toques, giros rusos, mountain climbers, abdominales en V).
+  - Ajuste «Solo ejercicios HIIT básicos» (`hiitBasic`, activado). La biblioteca HIIT enseña solo esos y dice cómo volver a la lista completa. No se ha borrado ninguno.
+- **Corrección de técnica entre rondas (`data/drills.js`, nuevo; segmento `drill` en `sessionGenerator.js`; `train.js`).**
+  - Ajuste «Entre rondas: HIIT / Corrección de técnica» (`betweenRounds`, por defecto HIIT). Con la corrección, cada HIIT entre rondas pasa a ser 5 s de transición + 90 s de corrección; el abdomen final se mantiene.
+  - 13 correcciones, una por fallo del informe: el fallo, una indicación y 3 partes de 30 s (lento → medio → a ritmo). Las escribió SOMBRA con la técnica habitual de cada punto, **no están sacadas de los vídeos**.
+  - **Por qué 90 s:** dan para 20-30 repeticiones sin cansarse. Entrenar una técnica cansado empeora lo que se aprende, también los días siguientes (Branscheidt y otros, *eLife* 2019;8:e40578). La indicación habla del efecto (el guante, la línea) más que del cuerpo, que es lo que mejor funciona para aprender (Wulf, *Int Rev Sport Exerc Psychol* 2013;6:77-104).
+  - **Cuál sale:** con cámara, el fallo más grave de esa ronda (`roundSummary().drills`). Sin cámara, o si la ronda sale limpia, la prevista: los fallos de la última sesión con cámara (se guardan en el historial, `faults`) y después movimiento, cabeza, cabeza al golpear, guardia, cargar, recogida, barbilla y cadera.
+  - En pantalla: el fallo, la indicación y las 3 partes, con la actual resaltada. Voz: el fallo y la indicación al empezar, y aviso de cada parte. Funciona sin cámara. El entrenador de la cámara no habla durante la corrección.
+- **Escuela de combate (`analyzer.js`, `coach.js`, `clips.js`, `data/videos.js`).**
+  - **Entre golpes:** solo tras 1 s sin golpear. La ventana empieza 0,25 s después del último golpe, así que el golpe no cuenta. Mide si la cadera se queda parada y si la cabeza se queda quieta.
+  - **Al golpear:** mide si la cabeza se aparta de donde estaba al empezar el golpe.
+  - Son medidas, avisos y puntos del informe separados. Avisos: «Escuela de combate: no te quedes quieto entre golpes», «Entre golpes, mueve la cabeza», «Al golpear, saca la cabeza de la línea», cada uno una vez por ronda. Hay tema de ronda «Escuela de combate», felicitaciones y 3 clips nuevos.
+  - Vídeos (comprobados con oEmbed, no vistos enteros):
+    - Charles Salbox, *Fundamental Footwork & Head Movement*;
+    - Legends Boxing, *Legendary Triangle Shadow-Boxing Drill*;
+    - Coach Daron Boxing, *How to Throw Jab & Cross off your Center Line* (alternativo: Coach Jonnie Salmon).
+  - **Umbrales sin calibrar** con una persona real (`CFG`: 2,5 cm de cadera, 4 cm de cabeza entre golpes y 5 cm de cabeza al golpear, en largos de tronco).
+- **Pruebas.**
+  - 85/85 en Node (fixtures y datos reales) y en el navegador. Hay 13 nuevas (`tests/specs/10-escuela.test.js`).
+  - El cuerpo sintético ahora se balancea por defecto. La prueba de recencia desactiva las reglas de la escuela porque mide otra cosa.
+  - En el navegador:
+    - el aviso de versión nueva y el botón «Actualizar»;
+    - Ajustes con las opciones nuevas;
+    - la vista previa con las correcciones;
+    - el entrenamiento: transición, corrección, cambio de parte a los 30 s y aviso por voz.
+- **Sin probar.**
+  - La escuela de combate con una persona real.
+  - El cambio de corrección según lo que ve la cámara en una sesión real; sí lo cubren las pruebas del resumen.
+  - El aviso de versión en el icono instalado del móvil.
+
 ## Limitaciones conocidas
 
 - La cámara no mide las esquivas, si se pasa bien bajo la cuerda ni si se toca la pelota colgada: en esas rondas solo valen la guardia, la barbilla y los golpes.
@@ -315,7 +375,7 @@ Respuestas a las dudas que se le preguntaron:
 - **Análisis por cámara:**
   - **No probado con una persona real:** solo con cámara simulada y con un cuerpo sintético.
   - **Medidas aproximadas:** con una sola cámara de frente, la profundidad (extensión de los rectos, velocidad, giro de cadera) es aproximada.
-  - **Lo que no se mide:** hacia dónde miran los ojos (solo la posición de la cabeza), el pivote del pie, el reparto del peso y el movimiento de cabeza.
+  - **Lo que no se mide:** hacia dónde miran los ojos (solo la posición de la cabeza), el pivote del pie y el reparto del peso. El movimiento de cabeza y de cadera (escuela de combate, 14-dic-2026) se mide en la imagen: no distingue una esquiva bien hecha de cualquier otro movimiento.
   - **Umbrales:** son orientativos y se pueden ajustar en `CFG`.
   - **Voz:** solo funciona si hay una voz en español instalada en el dispositivo.
 - **Mancuernas:** el 70 % de rondas con peso está por encima de lo que suelen recomendar los entrenadores (1-2 rondas cortas, o hasta 3-5). Se mitiga con la última ronda sin peso, sin tema de velocidad en esas rondas y con el aviso de no bloquear el codo.

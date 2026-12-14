@@ -46,7 +46,11 @@
     floor: { focus: 'head', text: 'Miras al suelo, no al frente' },
     flare: { focus: 'elbows', text: 'Los codos se separan del cuerpo' },
     narrow: { focus: 'feet', text: 'Los pies están muy juntos' },
-    wide: { focus: 'feet', text: 'Los pies están muy separados' }
+    wide: { focus: 'feet', text: 'Los pies están muy separados' },
+    // Escuela de combate (14-dic-2026): entre golpes / al golpear
+    static: { focus: 'feet', text: 'Entre golpes: estás parado en el sitio' },
+    head_still: { focus: 'head', text: 'Entre golpes: la cabeza se queda quieta en el centro' },
+    head_punch: { focus: 'head', phases: function (i) { return [{ a: i.at, b: i.end, text: 'Al golpear: la cabeza no sale de la línea' }]; } }
   };
 
   function supported() {

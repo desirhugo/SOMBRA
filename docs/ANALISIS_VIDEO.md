@@ -90,13 +90,21 @@ Está probado en Chrome sin `--allow-file-access-from-files`. Con `iniciar.bat` 
 - Orden de las manos (cíclico, porque la combinación se repite).
 - Forma de cada golpe pedido.
 
+**Escuela de combate (14-dic-2026, a petición del usuario).** «Siempre en movimiento y la cabeza nunca quieta», medido en dos partes que no se mezclan:
+- **Entre golpes:** solo cuando ninguna mano golpea desde hace al menos 1 s. Se mira el recorrido de la cadera (punto medio de las caderas) y de la cabeza (nariz) en la imagen desde 0,25 s después del último golpe (como mucho, el último 1,2 s). Así el movimiento del golpe no cuenta. La unidad es el largo del tronco en la imagen (hombros-caderas, ≈ 50 cm), que apenas cambia al ponerte de perfil.
+  - Parado: la cadera recorre menos de 0,05 troncos (≈ 2,5 cm).
+  - Cabeza quieta: la cabeza recorre menos de 0,08 troncos (≈ 4 cm).
+- **Al golpear:** distancia máxima de la cabeza a donde estaba justo antes del golpe. Si es menos de 0,1 troncos (≈ 5 cm), la cabeza se quedó en la línea.
+- Cada medida tiene su aviso («no te quedes quieto entre golpes», «entre golpes, mueve la cabeza», «al golpear, saca la cabeza de la línea»), su punto del informe, su clip y su vídeo. También hay tema de ronda «Escuela de combate».
+- **Sin calibrar** con grabaciones reales. Un balanceo de los hombros sin mover los pies cuenta como movimiento de cabeza, pero no de cadera. No se sabe si el movimiento es una esquiva bien hecha.
+
 Estos umbrales son **orientativos**: salen de la técnica descrita por entrenadores (§4), no de un estudio que los valide con esta cámara. Están todos en `CFG` (`js/vision/analyzer.js`).
 
 ### Tema de cada ronda (`coach.js`)
 
 1. **Ronda 1:** técnica.
 2. **Primera ronda sin mancuernas a partir de la 2.ª:** velocidad.
-3. **Después:** el aspecto con peor puntuación hasta ese momento (guardia, barbilla, cadera, recogida o técnica), sin repetir el de la ronda anterior si hay otro casi igual de flojo.
+3. **Después:** el aspecto con peor puntuación hasta ese momento (guardia, barbilla, cadera, recogida, técnica o escuela de combate), sin repetir el de la ronda anterior si hay otro casi igual de flojo.
 
 **Según el material de la ronda:**
 - **Con mancuernas:** nunca velocidad.
@@ -116,7 +124,8 @@ Estos umbrales son **orientativos**: salen de la técnica descrita por entrenado
   - si los errores que quedan ya se dijeron, no dice nada.
   Antes eran 6 s entre avisos (4 s los de guardia) y 18 s antes de repetir el mismo.
 - **Felicitaciones:** usan el mismo cupo. Por orden: corregiste lo último que se te dijo, el tema de la ronda va bien o los últimos 4-5 golpes salen limpios.
-- **Qué avisos salen:** los de guardia y colocación siempre; el resto, solo si son del tema de la ronda.
+- **Qué avisos salen:** los de guardia, colocación y escuela de combate siempre; el resto, solo si son del tema de la ronda.
+- **Corrección de técnica entre rondas** (ajuste «Entre rondas», 14-dic-2026): el resumen de cada ronda trae las correcciones de sus fallos (`drills`, claves de `data/drills.js`) y la pantalla pone la del fallo más grave en lugar de la prevista. Durante la corrección la cámara no analiza.
 
 ## 3. Material y bloque de abdomen
 

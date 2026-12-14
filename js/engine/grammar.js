@@ -19,6 +19,8 @@
  *     nunca dos pausas de ritmo contiguas.
  *  7. al menos un golpe.
  *  8. límites por nivel (básico / avanzado).
+ *  9. con {school: true}: reglas de la escuela del usuario (js/engine/schoolRules.js:
+ *     el 3 solo de contragolpe y 2-3, no 4-1, al responder). Las usan las sesiones.
  */
 (function (SB) {
   'use strict';
@@ -186,6 +188,11 @@
     if (count.golpe > lv.golpe) errors.push('En nivel ' + lvName + ' se permiten como máximo ' + lv.golpe + ' golpes.');
     if (count.defensa > lv.defensa) errors.push('En nivel ' + lvName + ' se permiten como máximo ' + lv.defensa + ' defensa(s).');
     if (count.desplazamiento > lv.desplazamiento) errors.push('En nivel ' + lvName + ' se permiten como máximo ' + lv.desplazamiento + ' desplazamiento(s).');
+
+    // 9. reglas de la escuela del usuario (solo en las sesiones: opts.school; ver schoolRules.js)
+    if (opts && opts.school && SB.schoolRules && SB.schoolRules.enabled()) {
+      SB.schoolRules.check(seq).forEach(function (e) { errors.push(e); });
+    }
 
     return { ok: errors.length === 0, errors: errors, score: Math.round(tr.avg * 1000) / 1000, complexity: complexityOf(moves, tr.avg) };
   }

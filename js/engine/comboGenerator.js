@@ -186,7 +186,7 @@
       nodes++;
       if (i === n) {
         if (avoid && avoid.has(seq.join('>'))) return false;
-        const v = G.validate(seq, { level: level });
+        const v = G.validate(seq, { level: level, school: true });
         if (!v.ok) return false;
         let cap = maxC;
         for (let k = 0; k < seq.length; k++) cap = Math.min(cap, capOf(seq[k]));

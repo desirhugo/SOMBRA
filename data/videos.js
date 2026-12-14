@@ -35,6 +35,13 @@
     equilibrio: { id: 'UCkOixnskC4', title: 'Master Your Jab: Why Leaning Forward is Killing Your Technique', channel: 'Lentz Lundy Boxing', lang: 'inglés' },
     codos: { id: 'h07PpXCJJoE', title: 'Common Boxing Mistake #3 - Why You Need to Keep Your Elbow In For The Jab', channel: 'Ritchie Yip', lang: 'inglés' },
     base: { id: '6I4tjlp1_6o', title: '5 Common Boxing Stance Mistakes To Avoid', channel: 'FightCamp', lang: 'inglés' },
-    tecnica: { id: 'KsgNqWsVjUE', title: 'Teaching the Hook & Uppercut to Beginners: «Bicep on Forearm»', channel: 'fightTIPS', lang: 'inglés' }
+    tecnica: { id: 'KsgNqWsVjUE', title: 'Teaching the Hook & Uppercut to Beginners: «Bicep on Forearm»', channel: 'fightTIPS', lang: 'inglés' },
+    // Escuela de combate (14-dic-2026; comprobados ese día con oEmbed, no vistos enteros):
+    movimiento: { id: 'QZfH9BmFGto', title: 'SALBOX BOXING: Fundamental Footwork & Head Movement', channel: 'Charles Salbox', lang: 'inglés' },
+    cabeza: { id: 'B0UXjVvorwk', title: 'Legendary Triangle Shadow-Boxing Drill', channel: 'Legends Boxing', lang: 'inglés' },
+    cabeza_golpe: {
+      id: 'JlU5XXXsk4w', title: 'How to Throw Jab & Cross off your Center Line', channel: 'Coach Daron Boxing', lang: 'inglés',
+      alt: { id: 'bBxAfUHpStQ', title: 'Boxing Head Movement: How to Punch and Avoid Counters at the Same Time!', channel: 'Coach Jonnie Salmon', lang: 'inglés' }
+    }
   };
 })(window.SB = window.SB || {});

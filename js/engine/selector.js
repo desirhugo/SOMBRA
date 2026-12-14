@@ -71,7 +71,8 @@
   function pool(level) {
     const lv = level === 'avanzado' ? 'avanzado' : 'basico';
     const curated = (SB.data && SB.data.combinations) || [];
-    const key = lv + '|' + SB.storage.rev() + '|' + curated.length + '|' + ((SB.data && SB.data.movements) || []).length;
+    const school = !!(SB.schoolRules && SB.schoolRules.enabled());
+    const key = lv + '|' + SB.storage.rev() + '|' + curated.length + '|' + ((SB.data && SB.data.movements) || []).length + '|' + school;
     if (poolCache.key === key && poolCache.ref === curated) return poolCache.list;
     const lim = SB.grammar.LIMITS[lv];
     const caps = SB.library.STATUS_CAP;
@@ -81,7 +82,7 @@
     function eligible(seq) {
       if (!Array.isArray(seq) || !seq.length) return null;
       for (let i = 0; i < seq.length; i++) if (!SB.library.eligibleAtLevel(seq[i], lv)) return null;
-      const v = SB.grammar.validate(seq, { level: lv });
+      const v = SB.grammar.validate(seq, { level: lv, school: true });
       if (!v.ok) return null;
       let cap = lim.maxComplexity;
       for (let i = 0; i < seq.length; i++) cap = Math.min(cap, caps[SB.library.statusOf(seq[i])] || 5);
@@ -294,7 +295,7 @@
   function singles(ctx) {
     return SB.library.personal()
       .filter(function (m) { return m.category === 'golpe' && SB.library.eligibleAtLevel(m.id, ctx.level); })
-      .filter(function (m) { return SB.grammar.validate([m.id], { level: ctx.level }).ok; })
+      .filter(function (m) { return SB.grammar.validate([m.id], { level: ctx.level, school: true }).ok; })
       .map(function (m) {
         return { seq: [m.id], signature: m.id, complexity: SB.grammar.complexity([m.id]), source: 'generated', refId: null, name: '', note: '', tags: SB.comboGen.inferTags([m.id]), movIds: [m.id] };
       });

@@ -22,7 +22,8 @@
 
   const COUNTDOWN_FROM = 3;
   const BACK_THRESHOLD = 2;
-  const ACTIVE_TYPES = { boxing: true, hiit: true };
+  // 'drill': corrección de técnica entre rondas (14-dic-2026); cuenta como trabajo.
+  const ACTIVE_TYPES = { boxing: true, hiit: true, drill: true };
   const PRE_ROUND_TYPES = { prepare: true, rest: true, transition: true };
 
   class Player {

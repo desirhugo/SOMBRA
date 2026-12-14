@@ -35,6 +35,7 @@ html:has(body.immersive[data-screen="train"]), body.immersive[data-screen="train
 .train[data-phase="fuerza"] { --phase: var(--strength); }
 .train[data-phase="cardio"] { --phase: var(--cardio); }
 .train[data-phase="rest"] { --phase: var(--rest); }
+.train[data-phase="tecnica"] { --phase: var(--footwork); } /* corrección de técnica entre rondas */
 .train[data-phase="done"] { --phase: var(--ok); }
 
 /* ---------- barra superior ---------- */
@@ -63,6 +64,7 @@ html:has(body.immersive[data-screen="train"]), body.immersive[data-screen="train
 .tr-prog-seg.p-fuerza { background: var(--strength); }
 .tr-prog-seg.p-cardio { background: var(--cardio); }
 .tr-prog-seg.p-rest { background: var(--rest); }
+.tr-prog-seg.p-tecnica { background: var(--footwork); }
 .tr-prog-base { opacity: 0.22; }
 .tr-prog-fill { clip-path: inset(0 100% 0 0); -webkit-clip-path: inset(0 100% 0 0); }
 
@@ -134,6 +136,19 @@ html:has(body.immersive[data-screen="train"]), body.immersive[data-screen="train
   letter-spacing: 0.01em; text-wrap: balance; overflow-wrap: normal; font-size: 80px;
 }
 .tr-hiit-note { font-size: clamp(16px, 2.6vh, 26px); color: var(--text-2); font-weight: 500; }
+/* Corrección de técnica (14-dic-2026) */
+.tr-drill-fix { max-width: 46em; font-size: clamp(17px, 2.8vh, 28px); font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance; }
+.tr-drill-src { font-size: clamp(13px, 1.9vh, 17px); color: var(--text-2); }
+.tr-drill-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: clamp(6px, 1.2vh, 12px); width: min(100%, 46em); text-align: left; }
+.tr-drill-steps li {
+  display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: baseline;
+  padding: clamp(8px, 1.4vh, 14px) clamp(10px, 1.6vw, 18px); border-radius: var(--radius);
+  border: 1px solid var(--line); color: var(--text-2); font-size: clamp(15px, 2.3vh, 22px); line-height: 1.3;
+}
+.tr-drill-steps li .tr-drill-when { font-family: var(--font-display); font-weight: 800; letter-spacing: 0.04em; color: var(--text-3); white-space: nowrap; }
+.tr-drill-steps li.is-current { border-color: var(--phase); color: var(--text); background: color-mix(in srgb, var(--phase) 12%, transparent); }
+.tr-drill-steps li.is-current .tr-drill-when { color: var(--phase); }
+.tr-drill-steps li.is-done { opacity: 0.55; }
 .tr-big-word {
   font-family: var(--font-display); font-weight: 800; font-size: max(36px, min(12vh, 17vw, 150px)); line-height: 0.9;
   letter-spacing: 0.06em; color: var(--phase);

@@ -59,8 +59,11 @@
     W[27] = [0.12, 0.85, -0.15]; W[28] = [-0.14, 0.85, 0.15];
     W[29] = add(W[27], [0, 0.03, 0.04]); W[30] = add(W[28], [0, 0.03, 0.04]);
     W[31] = add(W[27], [0, 0.05, -0.1]); W[32] = add(W[28], [0, 0.05, -0.1]);
+    // Escuela de combate: la cabeza se aparta (headX, m) y todo el cuerpo se desplaza en la imagen (bodyX, m).
+    if (q.headX) for (let i = 0; i <= 10; i++) W[i] = add(W[i], [q.headX, 0, 0]);
+    const bx = q.bodyX || 0;
     const wlm = W.map(function (p) { return { x: p[0], y: p[1], z: p[2], visibility: 0.99 }; });
-    const lm = W.map(function (p) { return { x: 0.5 + p[0] * K / ASPECT, y: 0.45 + p[1] * K, z: p[2], visibility: 0.99 }; });
+    const lm = W.map(function (p) { return { x: 0.5 + (p[0] + bx) * K / ASPECT, y: 0.45 + p[1] * K, z: p[2], visibility: 0.99 }; });
     return { t: t, lm: lm, wl: wlm, w: 640, h: 480 };
   }
 
@@ -70,18 +73,24 @@
 
   /**
    * Genera los fotogramas de una ronda: el ciclo de golpes se repite.
-   * punches: [{hand:'l'|'r', kind:'straight'|'hook', rot?: grados, otherDrop?, windup?}]
+   * punches: [{hand:'l'|'r', kind:'straight'|'hook', rot?: grados, otherDrop?, windup?, headOff?: m}]
+   * opts.still: sin moverse (por defecto el cuerpo se balancea 10 cm a los lados, como un boxeador
+   * que no para); opts.headSway: la cabeza se mueve además entre golpes (m); opts.pause: pausa
+   * entre ciclos de golpes (s, 0,6 por defecto).
    */
   function roundFrames(sec, punches, opts) {
     const o = opts || {};
     const out = [];
     const dt = 1 / 30, OUT = 0.15, BACK = 0.16, GAP = 0.45, PRE = o.windupT || 0.2;
-    const cycle = punches.length * (OUT + BACK + GAP) + 0.6;
+    const PAUSE = o.pause != null ? o.pause : 0.6;
+    const cycle = punches.length * (OUT + BACK + GAP) + PAUSE;
+    const sway = o.still ? 0 : (o.sway != null ? o.sway : 0.1);
     for (let t = 0; t < sec; t += dt) {
       const tc = t % cycle;
-      let pose = { noseY: o.noseY, leanZ: o.leanZ };
+      let pose = { noseY: o.noseY, leanZ: o.leanZ,
+        bodyX: sway * Math.sin(2 * Math.PI * t / 1.6), headX: (o.headSway || 0) * Math.sin(2 * Math.PI * t / 1.1) };
       if (o.lowHands) pose.l = add(GUARD.l, [0, 0.16, 0]), pose.r = add(GUARD.r, [0, 0.16, 0]);
-      let acc = 0.6;
+      let acc = PAUSE;
       for (let i = 0; i < punches.length; i++) {
         const p = punches[i];
         const t0 = acc, t1 = t0 + OUT, t2 = t1 + BACK;
@@ -97,6 +106,7 @@
         if (p.kind === 'hook') pose.poleL = [1, 0, 0.2];
         if (p.rot) { pose.yaw = -p.rot * k; pose.hipYaw = -p.rot * 0.7 * k; }
         if (p.otherDrop && k > 0.2) { const oh = p.hand === 'l' ? 'r' : 'l'; pose[oh] = add(oh === 'l' ? GUARD.l : GUARD.r, [0, 0.22, 0]); }
+        if (p.headOff) pose.headX += p.headOff * k;
       }
       out.push(frame(t, pose));
     }
@@ -133,6 +143,9 @@
   }
 
   function hasVision(env) { return env.SB.vision && env.SB.vision.Analyzer && env.SB.vision.Coach; }
+
+  // Para tests/specs/10-escuela.test.js
+  SBT.body = { frame: frame, roundFrames: roundFrames, runRound: runRound, joinFrames: joinFrames, hasVision: hasVision };
 
   SBT.describe('Análisis por cámara (cuerpo sintético)', function () {
     SBT.it('uno-dos limpio: golpes, manos, tipo, velocidad y guardia', function (env, assert) {

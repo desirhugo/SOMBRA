@@ -20,6 +20,13 @@
  *    golpes de la mano atrasada.
  *  - Postura: inclinación del tronco, codos abiertos, rodillas bloqueadas, anchura de la
  *    base y si estás «cuadrado» (pies en línea), cuando se ven los pies.
+ *  - Escuela de combate (14-dic-2026, a petición del usuario), por separado:
+ *    · entre golpes (al menos 1 s sin golpear): si la cadera se queda quieta (estás
+ *      parado) y si la cabeza se queda quieta, mirando su recorrido en la imagen desde
+ *      0,25 s después del último golpe (como mucho 1,2 s), en largos de tronco. El
+ *      movimiento de los golpes no entra en esta medida;
+ *    · al golpear: cuánto se mueve la cabeza durante cada golpe (si casi nada, se quedó
+ *      en la línea).
  *
  * Los umbrales (CFG) son orientativos: salen de la técnica descrita por entrenadores
  * (ver docs/ANALISIS_VIDEO.md), no de un estudio que los valide con esta cámara.
@@ -61,7 +68,15 @@
     stanceNarrow: 1.0,      // distancia entre tobillos / anchura de hombros
     stanceWide: 2.8,
     squaredDz: 0.35,        // diferencia de profundidad entre pies / anchura de hombros
-    recentSec: 6
+    recentSec: 6,
+    // Escuela de combate (14-dic-2026): en la imagen y en largos de tronco (hombros-caderas,
+    // ≈ 50 cm). SIN CALIBRAR con grabaciones reales: umbrales razonados, no medidos.
+    schoolWindow: 1.2,      // s que se miran hacia atrás entre golpes
+    schoolAfterPunch: 0.25, // s tras un golpe que no cuentan como «entre golpes»
+    schoolMinSpan: 0.8,     // s seguidos sin golpear que hacen falta para medir
+    bodyMoveMin: 0.05,      // recorrido de la cadera por debajo del cual estás parado (≈ 2,5 cm)
+    headMoveMin: 0.08,      // recorrido de la cabeza por debajo del cual está quieta (≈ 4 cm)
+    headPunchMin: 0.1       // la cabeza se aparta menos que esto al golpear: se queda en la línea (≈ 5 cm)
   };
 
   // ------------------------------------------------------------------ vectores
@@ -120,6 +135,7 @@
       chin: { n: 0, up: 0, good: 0, floor: 0 },
       lean: { n: 0, bad: 0 }, flare: { n: 0, bad: 0 }, knees: { n: 0, locked: 0 },
       stance: { n: 0, narrow: 0, wide: 0, squared: 0 },
+      school: { n: 0, bodyStill: 0, headStill: 0 }, // escuela de combate, entre golpes
       punches: [], // ver finishPunch
       match: { matched: 0, wrongHand: 0, typeOk: 0, typeChecked: 0, byType: {} },
       startT: null, endT: null
@@ -148,6 +164,9 @@
     this.roundDur = 0;
     this.lastT = null;
     this.bodyHist = [];        // giro de cadera y hombros de los últimos fotogramas
+    this.posHist = [];         // cabeza y cadera en la imagen (escuela de combate)
+    this.TI = [];              // largo del tronco reciente en la imagen (unidad de la escuela de combate)
+    this.lastActiveT = -1e9;   // último fotograma con una mano golpeando
   }
 
   /** Giro (cadera, hombros) de hace `ago` segundos: la referencia antes de que empiece el golpe. */
@@ -164,6 +183,8 @@
     this.recent = [];
     this.events = [];
     this.bodyHist = [];
+    this.posHist = [];
+    this.lastActiveT = -1e9;
     this.hands.l.state = 'idle'; this.hands.r.state = 'idle';
     this.hands.l.p = null; this.hands.r.p = null;
   };
@@ -220,6 +241,17 @@
       const L = vlen(sub(wl[a.sh], wl[a.el])) + vlen(sub(wl[a.el], wl[a.wr]));
       if (L > 0.3 && L < 1.1) pushCapped(self.hands[s].arm, L, 120);
     });
+
+    // Escuela de combate: cabeza (nariz) y cadera en la imagen, con x e y en la misma escala
+    // (la altura de la imagen). Unidad: el largo del tronco en la imagen (hombros-caderas), que
+    // apenas cambia al girarte de perfil.
+    const asp = f.w && f.h ? f.w / f.h : 4 / 3;
+    const ti = Math.abs((lm[LM.lSh].y + lm[LM.rSh].y) / 2 - (lm[LM.lHip].y + lm[LM.rHip].y) / 2);
+    if (ti > 0.03) pushCapped(this.TI, ti, 120);
+    pushCapped(this.posHist, {
+      t: t, hx: lm[LM.nose].x * asp, hy: lm[LM.nose].y,
+      bx: (lm[LM.lHip].x + lm[LM.rHip].x) / 2 * asp, by: (lm[LM.lHip].y + lm[LM.rHip].y) / 2
+    }, 120);
 
     // Guardia (imagen)
     const mouthY = (lm[LM.mL].y + lm[LM.mR].y) / 2;
@@ -306,10 +338,58 @@
       }
     }
     sample.gh = { lead: gh[this.role.l === 'lead' ? 'l' : 'r'], rear: gh[this.role.l === 'rear' ? 'l' : 'r'] };
+
+    // Escuela de combate entre golpes: solo con las dos manos en la guardia y sin golpes recientes.
+    // La ventana empieza después del último golpe: el movimiento del golpe no cuenta aquí.
+    if (states.l !== 'idle' || states.r !== 'idle') this.lastActiveT = t;
+    else if (t - this.lastActiveT >= C.schoolAfterPunch + C.schoolMinSpan) {
+      const mv = this._moveRange(Math.max(t - C.schoolWindow, this.lastActiveT + C.schoolAfterPunch), t);
+      if (mv) {
+        r.school.n++;
+        sample.school = true;
+        if (mv.body < C.bodyMoveMin) { r.school.bodyStill++; sample.bodyStill = true; }
+        if (mv.head < C.headMoveMin) { r.school.headStill++; sample.headStill = true; }
+      }
+    }
     pushCapped(this.recent, sample, 400);
     this._trim(t);
     this.lastT = t;
     return done;
+  };
+
+  /**
+   * Recorrido de la cabeza y de la cadera entre t0 y t1, en largos de tronco (imagen):
+   * {head, body} o null si no hay datos suficientes (menos de schoolMinSpan s o de 6 fotogramas).
+   * Con fromStart: {headFromStart}, la distancia máxima de la cabeza a su posición inicial
+   * (para los golpes; basta con 3 fotogramas).
+   */
+  Analyzer.prototype._moveRange = function (t0, t1, fromStart) {
+    const h = this.posHist;
+    const sw = median(this.TI);
+    if (!(sw > 0.03)) return null;
+    let n = 0, first = null, last = null;
+    let hx0 = Infinity, hx1 = -Infinity, hy0 = Infinity, hy1 = -Infinity;
+    let bx0 = Infinity, bx1 = -Infinity, by0 = Infinity, by1 = -Infinity;
+    let maxD = 0;
+    for (let i = 0; i < h.length; i++) {
+      const p = h[i];
+      if (p.t < t0 || p.t > t1) continue;
+      if (!first) first = p;
+      last = p;
+      n++;
+      if (p.hx < hx0) hx0 = p.hx; if (p.hx > hx1) hx1 = p.hx;
+      if (p.hy < hy0) hy0 = p.hy; if (p.hy > hy1) hy1 = p.hy;
+      if (p.bx < bx0) bx0 = p.bx; if (p.bx > bx1) bx1 = p.bx;
+      if (p.by < by0) by0 = p.by; if (p.by > by1) by1 = p.by;
+      const d = Math.sqrt((p.hx - first.hx) * (p.hx - first.hx) + (p.hy - first.hy) * (p.hy - first.hy));
+      if (d > maxD) maxD = d;
+    }
+    if (fromStart) return n >= 3 ? { headFromStart: maxD / sw } : null;
+    if (n < 6 || !first || last.t - first.t < this.cfg.schoolMinSpan - 0.1) return null;
+    return {
+      head: Math.max(hx1 - hx0, hy1 - hy0) / sw,
+      body: Math.max(bx1 - bx0, by1 - by0) / sw
+    };
   };
 
   Analyzer.prototype._trim = function (t) {
@@ -422,6 +502,10 @@
       armOnly: P.hand === 'rear' && (type === 'straight' || type === 'hook') && P.hipRot < C.rotHipMin && P.shRot < C.rotShMin,
       expected: null, handOk: null, typeOk: null
     };
+    // Al golpear: ¿salió la cabeza de la línea? (recorrido de la cabeza desde justo antes del golpe)
+    const hm = this._moveRange(P.t0 - 0.15, P.tEnd, true);
+    ev.headMove = hm ? Math.round(hm.headFromStart * 100) / 100 : null;
+    ev.headStill = hm ? hm.headFromStart < C.headPunchMin : null;
     // Comparación con la combinación en pantalla (orden de manos, cíclico)
     const ex = this.combo.expected;
     if (ex.length) {
@@ -462,13 +546,14 @@
     const t = now != null ? now : this.lastT;
     const lim = (t || 0) - (sec || 4);
     let n = 0, vis = 0, leadLow = 0, rearLow = 0, idleN = 0, chinN = 0, chinUp = 0, chinFloor = 0, chinGood = 0, lean = 0, flare = 0, guardGood = 0;
-    let feetN = 0, narrow = 0, wide = 0;
+    let feetN = 0, narrow = 0, wide = 0, schoolN = 0, bodyStill = 0, headStill = 0;
     for (let i = this.recent.length - 1; i >= 0; i--) {
       const s = this.recent[i];
       if (s.t < lim) break;
       n++;
       if (!s.vis) continue;
       vis++;
+      if (s.school) { schoolN++; if (s.bodyStill) bodyStill++; if (s.headStill) headStill++; }
       if (s.guardGood != null) { idleN++; if (s.guardGood) guardGood++; }
       if (s.leadLow) leadLow++;
       if (s.rearLow) rearLow++;
@@ -491,6 +576,7 @@
       chinUp: frac(chinUp, chinN), chinFloor: frac(chinFloor, chinN), chinGood: frac(chinGood, chinN),
       lean: frac(lean, idleN), flare: frac(flare, idleN * 2),
       feet: frac(feetN, vis), narrow: frac(narrow, feetN), wide: frac(wide, feetN),
+      schoolN: schoolN, bodyStill: frac(bodyStill, schoolN), headStill: frac(headStill, schoolN),
       punches: ev, punches10: longEv.length,
       speed: median(ev.map(function (e) { return e.speed; })),
       defensive: this.combo.defensive

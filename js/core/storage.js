@@ -36,7 +36,10 @@
     // Cámara elegida en Ajustes ('' = automática) y la última que funcionó (se prueba primero).
     cameraId: '', cameraLastId: '',
     // Voz elegida ('' = automática: masculina si la hay) y clips de los fallos para el resumen (21-nov-2026).
-    voiceName: '', cameraClips: true
+    voiceName: '', cameraClips: true,
+    // 14-dic-2026: reglas de la escuela (el 3 de contragolpe, 2-3 al responder), solo los
+    // ejercicios HIIT básicos y, entre rondas, HIIT ('hiit') o corrección de técnica de 90 s ('tecnica').
+    schoolRules: true, hiitBasic: true, betweenRounds: 'hiit'
   };
 
   /** Almacén en memoria con la misma interfaz que localStorage. */

@@ -3,11 +3,12 @@
    la app sigue funcionando sin conexión). Sube CACHE_VERSION al cambiar la lista de archivos. */
 'use strict';
 
-var CACHE_VERSION = 'sombra-v10';
+var CACHE_VERSION = 'sombra-v11';
 var APP_FILES = [
   './',
   'index.html',
   'manifest.webmanifest',
+  'js/core/version.js',
   'css/base.css',
   'css/app.css',
   'css/training.css',
@@ -25,11 +26,13 @@ var APP_FILES = [
   'data/hiit.js',
   'data/goals.js',
   'data/videos.js',
+  'data/drills.js',
   'js/core/storage.js',
   'js/core/mediaStore.js',
   'js/library/notation.js',
   'js/library/library.js',
   'js/engine/grammar.js',
+  'js/engine/schoolRules.js',
   'js/engine/comboGenerator.js',
   'js/engine/history.js',
   'js/engine/selector.js',
@@ -90,6 +93,8 @@ self.addEventListener('fetch', function (event) {
   if (url.origin !== self.location.origin) return;
   // MediaPipe (≈ 25 MB, solo con el análisis por cámara): se lee de la carpeta local, sin copiarlo a la caché.
   if (url.pathname.indexOf('/vendor/') !== -1) return;
+  // version.json: siempre del servidor (sin conexión, que falle: así no se avisa de una versión falsa).
+  if (/\/version\.json$/.test(url.pathname)) return;
 
   event.respondWith(
     // no-cache: revalida con el servidor (304 si no ha cambiado) para no servir archivos viejos

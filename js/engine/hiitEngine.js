@@ -52,6 +52,14 @@
     return new Set((p && Array.isArray(p.disabled)) ? p.disabled : []);
   }
 
+  /** Ajuste «Solo ejercicios básicos» (hiitBasic; por defecto sí desde el 14-dic-2026). */
+  function basicSetting() {
+    try {
+      const s = SB.storage && SB.storage.getSettings ? SB.storage.getSettings() : null;
+      return !(s && s.hiitBasic === false);
+    } catch (e) { return true; }
+  }
+
   function librarySet(library) {
     if (library instanceof Set) return library;
     if (Array.isArray(library)) return new Set(library.map(function (x) { return typeof x === 'string' ? x : x && x.id; }));
@@ -67,8 +75,12 @@
     const demand = normDemand(o.demand);
     const off = disabledIds();
     const lib = librarySet(o.library);
-    return ((SB.data && SB.data.hiit) || []).filter(function (e) {
+    const all = (SB.data && SB.data.hiit) || [];
+    // Solo básicos si el ajuste lo pide y los datos los marcan (unos datos sin marcas, p. ej. de prueba, no se filtran).
+    const basicOnly = (o.basic != null ? !!o.basic : basicSetting()) && all.some(function (e) { return e && e.basic; });
+    return all.filter(function (e) {
       if (!e || !e.id || CATEGORIES.indexOf(e.category) === -1) return false;
+      if (basicOnly && !e.basic) return false;
       if (off.has(e.id)) return false;
       const req = Array.isArray(e.requires) ? e.requires : [];
       for (let i = 0; i < req.length; i++) if (!lib.has(req[i])) return false;
